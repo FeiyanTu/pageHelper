@@ -1,0 +1,27 @@
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+backend/.venv/
+
+# ---------- 环境配置（含密钥，禁止入库） ----------
+backend/.env
+*.local.env
+
+# ---------- 部署脚本（含明文服务器密码，禁止入库） ----------
+deploy_password.py
+
+# ---------- 依赖与构建产物 ----------
+wheels/
+*.tar.gz
+logs/
+
+# ---------- 数据 / 测试 ----------
+data/
+verify
+
+# ---------- IDE ----------
+.idea/
+.vscode/
+*.swp

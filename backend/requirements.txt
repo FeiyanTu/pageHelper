@@ -1,0 +1,12 @@
+agno[mcp]>=2.8.0
+openai
+fastapi
+uvicorn[standard]
+httpx
+python-dotenv
+sqlalchemy
+aiosqlite
+psycopg2-binary
+python-jose[cryptography]
+passlib[bcrypt]
+bcrypt

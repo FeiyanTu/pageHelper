@@ -1,0 +1,1725 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PageHelper · 论文检索助手</title>
+<link rel="icon" type="image/png" href="logo.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#ffffff; --border:#e2e5ea; --text:#1f2329;
+    --muted:#6b7280; --accent:#185fa5; --accent-bg:#e6f1fb; --accent-bd:#cfe2f5;
+    --user-bg:#185fa5; --assistant-bg:#f0f2f5;
+    --mono:"SFMono-Regular",Consolas,Menlo,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+       background:var(--bg);color:var(--text);font-size:14px;line-height:1.6;height:100vh;overflow:hidden}
+  .hidden{display:none !important}
+
+  /* ---------- 登录页 ---------- */
+  #auth-page{height:100vh;display:flex;align-items:center;justify-content:center;
+             background:linear-gradient(160deg,#eef4fb 0%,#f7f8fa 60%)}
+  .auth-card{width:380px;background:#fff;border:1px solid var(--border);border-radius:16px;
+             padding:36px 34px;box-shadow:0 8px 30px rgba(24,95,165,.08)}
+  .auth-card .logo{height:52px;margin:0 auto 8px;display:block}
+  .auth-card .name{font-size:18px;font-weight:700;color:var(--accent);text-align:center;margin-bottom:4px}
+  .auth-card .sub{font-size:13px;color:var(--muted);text-align:center;margin-bottom:26px}
+  .auth-card .field{margin-bottom:14px}
+  .auth-card label{display:block;font-size:13px;color:var(--muted);margin-bottom:5px}
+  .auth-card input{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:9px;font-size:15px;outline:none;background:#fff}
+  .auth-card input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg)}
+  .auth-card .btn{width:100%;padding:11px;background:var(--accent);color:#fff;border:none;border-radius:9px;
+                  font-size:15px;font-weight:600;cursor:pointer;margin-top:6px}
+  .auth-card .btn:hover{opacity:.92}
+  .auth-card .btn:disabled{opacity:.5;cursor:not-allowed}
+  .auth-card .switch{text-align:center;font-size:13px;color:var(--muted);margin-top:14px}
+  .auth-card .switch a{color:var(--accent);cursor:pointer}
+  .auth-card .err{background:#fcebeb;color:#a32d2d;border-radius:8px;padding:9px 12px;font-size:13px;margin-bottom:12px;display:none}
+
+  /* ---------- 主界面 ---------- */
+  .layout{display:flex;height:100vh}
+  aside{width:272px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--border);
+        display:flex;flex-direction:column}
+  .user-info{padding:14px 16px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border)}
+  .avatar{width:38px;height:38px;border-radius:50%;background:var(--accent-bg);color:var(--accent);
+          display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;flex-shrink:0}
+  .user-info .name{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .user-info .logout{margin-left:auto;background:transparent;border:1px solid var(--border);color:var(--muted);
+                     border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer;flex-shrink:0}
+  .user-info .logout:hover{color:#a32d2d;border-color:#f0c4c4}
+  .sidebar-actions{padding:12px}
+  .new-btn{width:100%;padding:9px;background:var(--accent);color:#fff;border:none;border-radius:8px;
+           font-size:14px;font-weight:500;cursor:pointer}
+  .new-btn:hover{opacity:.92}
+  .history-title{padding:2px 16px 4px;font-size:14px;color:var(--muted);font-weight:600}
+  #history{flex:1;overflow-y:auto;padding:0 8px 16px}
+  .hist-item{position:relative;padding:9px 10px;border-radius:8px;cursor:pointer;font-size:15px;margin-bottom:2px}
+  .hist-item:hover{background:#eef1f5}
+  .hist-item.active{background:var(--accent-bg)}
+  .hist-item .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:22px}
+  .hist-item .time{font-size:13px;color:var(--muted);margin-top:1px;padding-right:22px}
+  .hist-item .del{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:20px;height:20px;
+                  border:none;background:transparent;color:var(--muted);cursor:pointer;border-radius:4px;
+                  display:none;font-size:16px;line-height:1;padding:0}
+  .hist-item:hover .del{display:flex;align-items:center;justify-content:center}
+  .hist-item .del:hover{background:#fcebeb;color:#a32d2d}
+
+  main{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+  .chat-head{height:52px;border-bottom:1px solid var(--border);display:flex;align-items:center;
+             padding:0 20px;gap:10px;background:var(--panel);flex-shrink:0}
+  .chat-head h1{font-size:13px;font-weight:600}
+  .chat-head .st{font-size:13px;color:var(--muted);margin-left:auto}
+  #msgs{flex:1;overflow-y:auto;padding:16px 24px 20px;display:flex;flex-direction:column;gap:14px;overflow-anchor:none}
+  .msg{display:flex;margin-bottom:14px;gap:10px}
+  .msg .bubble{max-width:82%;padding:12px 16px;border-radius:14px;font-size:14px;min-width:0}
+  .msg.user{flex-direction:row-reverse}
+  .msg.user .bubble{background:var(--user-bg);color:#fff;border-top-right-radius:4px;white-space:pre-wrap}
+  .msg.assistant .bubble{background:var(--assistant-bg);border-top-left-radius:4px}
+  .msg.assistant .bubble p{margin:4px 0}
+  .msg.assistant .bubble table{border-collapse:collapse;margin:8px 0;font-size:13px;width:100%}
+  .msg.assistant .bubble th,.msg.assistant .bubble td{border:1px solid var(--border);padding:6px 9px;text-align:left;vertical-align:top}
+  .msg.assistant .bubble th{background:#fff;font-weight:500;white-space:nowrap}
+  .msg.assistant .bubble pre{background:#1f2329;color:#d6d9de;padding:10px;border-radius:8px;overflow:auto;font-size:12px;font-family:var(--mono);max-height:380px}
+  .msg.assistant .bubble ol,.msg.assistant .bubble ul{margin:6px 0 6px 20px}
+  .tool-line{font-size:14px;color:var(--muted);margin:0;display:flex;align-items:center;gap:6px}
+  .tool-line .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex-shrink:0}
+  .tool-line .nm{font-family:var(--mono);color:var(--accent);white-space:nowrap}
+  .tool-line code{font-family:var(--mono);font-size:13px;background:#f3f4f6;padding:0 4px;border-radius:3px}
+  .tool-line details{margin-left:6px;flex:1}
+  .tool-line summary{cursor:pointer;color:var(--muted);font-size:13px}
+  .tool-line pre{font-size:11px;color:var(--muted)}
+  /* 加载中状态：旋转圈 + 文字，加深背景区分普通 tool-line */
+  .pending-loading{background:var(--accent-bg);border:1px solid var(--accent-bd);
+                   border-radius:8px;padding:8px 14px;color:var(--accent);font-size:14px;
+                   margin:4px 0 8px}
+  .pending-loading .spin{width:14px;height:14px;border:2px solid var(--accent-bd);
+                          border-top-color:var(--accent);border-radius:50%;
+                          animation:spin .8s linear infinite;flex-shrink:0}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .result-table{width:100%;border-collapse:collapse;margin:6px 0 14px;background:#fff;border:1px solid var(--border);border-radius:8px;overflow:hidden;font-size:15px}
+  .result-table th,.result-table td{border-bottom:1px solid var(--border);padding:9px 12px;text-align:left;vertical-align:top}
+  .result-table thead th{background:#fafbfc;color:var(--muted);font-weight:600;white-space:nowrap;font-size:13px}
+  .result-table tbody tr:last-child td{border-bottom:none}
+  .result-table tbody tr:hover{background:#fafbfc}
+  .result-table .meta{font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .textblock{background:#fff;border:1px solid var(--border);border-radius:8px;padding:14px 16px;
+             white-space:pre-wrap;font-size:16px;line-height:1.65;max-height:520px;overflow:auto;margin:6px 0 14px}
+  /* 论文详情卡片（仿 Sciverse 阅读视图） */
+  .paper-detail{background:#fff;border:1px solid var(--border);border-radius:14px;padding:24px 28px 28px;margin:4px 0 14px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  .paper-detail .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .paper-detail .pdf-tag{background:#f0f4f8;color:#3b6d11;font-size:13px;font-weight:600;padding:3px 12px;border-radius:14px;letter-spacing:.5px}
+  .paper-detail .seg{color:var(--muted);font-size:13px;display:flex;align-items:center;gap:10px}
+  .paper-detail .seg .dots{letter-spacing:3px;font-size:11px;color:var(--accent)}
+  .paper-detail .seg .seg-text{font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .paper-detail .title{font-size:28px;font-weight:600;color:var(--text);line-height:1.3;margin:6px 0 10px;letter-spacing:-.3px}
+  .paper-detail .meta{font-size:14px;color:var(--muted);display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px;align-items:center}
+  .paper-detail .meta i{color:var(--text);font-style:italic;font-weight:500}
+  .paper-detail .meta .doi{font-size:13px;color:var(--text)}
+  .paper-detail .meta .doi-text{font-family:var(--mono);font-size:12px;color:var(--accent);margin-left:2px}
+  .paper-detail .subtitle{font-size:14px;font-weight:600;color:#c4640a;margin:14px 0 4px;line-height:1.5}
+  .paper-detail .authors{font-size:14px;color:var(--text);margin:8px 0;line-height:1.7}
+  .paper-detail .authors a{display:inline-block;color:var(--text);text-decoration:none;margin-right:2px}
+  .paper-detail .authors a:hover{color:var(--accent);text-decoration:underline}
+  .paper-detail .authors sup{color:var(--accent);font-size:10px;margin-left:1px;font-weight:600}
+  .paper-detail .authors b{color:#ccc;margin:0 4px;font-weight:400}
+  .paper-detail .divider{border:none;border-top:1px solid var(--border);margin:18px 0 14px}
+  .paper-detail .content-toggle{display:flex;align-items:center;gap:10px;padding:12px 16px;background:#f5f7fa;border:1px solid var(--border);border-radius:10px;cursor:pointer;font-size:14px;color:var(--text);font-weight:500;transition:background .12s}
+  .paper-detail .content-toggle:hover{background:#eef1f5}
+  .paper-detail .content-toggle .ic{font-size:16px}
+  .paper-detail .content-toggle .hint{color:var(--muted);font-weight:400;font-size:13px;margin-left:6px}
+  .paper-detail .content-toggle .chev{color:var(--muted);font-size:18px;margin-left:auto;transition:transform .2s;display:inline-block}
+  .paper-detail .content-body{margin-top:14px}
+  /* ---------- 论文正文 Markdown 渲染样式 ---------- */
+  .paper-detail .md-body{padding:18px 22px;background:#fff;border:1px solid var(--border);
+              font-size:13px;line-height:1.85;color:var(--text);word-break:break-word}
+  .paper-detail .md-body h1,.paper-detail .md-body h2,.paper-detail .md-body h3,
+  .paper-detail .md-body h4{font-weight:600;color:var(--text);margin:1.2em 0 .6em;line-height:1.4}
+  .paper-detail .md-body h1{font-size:18px} .paper-detail .md-body h2{font-size:16px}
+  .paper-detail .md-body h3{font-size:14px} .paper-detail .md-body h4{font-size:13px}
+  .paper-detail .md-body p{margin:.6em 0}
+  .paper-detail .md-body ul,.paper-detail .md-body ol{margin:.6em 0;padding-left:1.6em}
+  .paper-detail .md-body li{margin:.25em 0}
+  .paper-detail .md-body code{font-family:var(--mono);font-size:14px;background:#f3f4f6;
+              padding:1px 6px;border-radius:4px;color:#c7254e}
+  .paper-detail .md-body pre{background:#1f2329;color:#e6e6e6;padding:12px 16px;border-radius:8px;
+              overflow-x:auto;margin:.8em 0;font-size:14px;line-height:1.5}
+  .paper-detail .md-body pre code{background:transparent;color:inherit;padding:0;font-size:14px}
+  .paper-detail .md-body blockquote{border-left:3px solid var(--accent);padding:6px 14px;
+              margin:.8em 0;color:var(--muted);background:var(--accent-bg);border-radius:0 6px 6px 0}
+  .paper-detail .md-body table{border-collapse:collapse;margin:.8em 0;width:100%;font-size:14px}
+  .paper-detail .md-body th,.paper-detail .md-body td{border:1px solid var(--border);
+              padding:6px 10px;text-align:left}
+  .paper-detail .md-body th{background:var(--accent-bg);font-weight:500}
+  .paper-detail .md-body a{color:var(--accent);text-decoration:underline}
+  .paper-detail .md-body hr{border:none;border-top:1px solid var(--border);margin:1.2em 0}
+  .paper-detail .md-body img{max-width:100%;border-radius:6px;margin:.4em 0;display:block}
+  .paper-detail .md-body img.md-img-loading{opacity:.4;min-height:60px;background:#f3f4f6}
+  .paper-detail .md-body img.md-img-failed{opacity:.6;background:#fdf5f5;border:1px dashed #f0caca;min-height:60px}
+  .paper-detail .md-body .math-inline{font-style:normal}
+  .paper-detail .md-body .math-block{margin:.6em 0;text-align:center}
+  .paper-detail .md-body sup{font-size:.72em;line-height:1}
+  .paper-detail .md-body sub{font-size:.72em;line-height:1}
+  /* 保留旧 .chunk 白名单（向后兼容） */
+  .paper-detail .sec-meta{padding:10px 16px;background:#fafbfc;border:1px solid var(--border);border-bottom:none;border-radius:10px 10px 0 0;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+  .paper-detail .sec-meta code{font-family:var(--mono);font-size:12px;background:#fff;border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+  .paper-detail .chunk{padding:18px 22px;background:#fff;border-left:1px solid var(--border);border-right:1px solid var(--border);white-space:pre-wrap;font-size:13px;line-height:1.85;color:var(--text)}
+  .paper-detail .chunk+.chunk{border-top:1px solid var(--border)}
+  .paper-detail .chunk:last-of-type{border-bottom:1px solid var(--border)}
+  .paper-detail .loadbar{padding:14px 16px;border:1px solid var(--border);border-top:none;background:#fafbfc;border-radius:0 0 10px 10px;display:flex;justify-content:flex-end;align-items:center;gap:12px}
+  .paper-detail .loadbar .more{color:var(--muted);font-size:13px}
+  .paper-detail .loadbtn{background:#1f2329;color:#fff;border:none;border-radius:22px;padding:9px 22px;font-size:14px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:6px}
+  .paper-detail .loadbtn:hover{background:#333}
+  .paper-detail .loadbtn:disabled{opacity:.5;cursor:not-allowed}
+  .paper-detail .dlbtn{background:#fff;color:var(--text);border:1px solid var(--border);border-radius:22px;padding:8px 16px;font-size:14px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:4px}
+  .paper-detail .dlbtn:hover{border-color:var(--accent);color:var(--accent)}
+  .paper-detail .source{padding:8px 16px;border:1px solid var(--border);border-top:none;border-radius:0 0 10px 10px;font-size:12px;color:var(--muted);font-family:var(--mono);background:#fff;margin-top:-1px}
+  /* 论文搜索结果小卡片（search_papers 输出，每条一条） */
+  .paper-card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:18px 20px;margin:0 0 12px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  .paper-card .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .paper-card .pdf-tag{background:#f0f4f8;color:#3b6d11;font-size:12px;font-weight:600;padding:2px 10px;border-radius:12px;letter-spacing:.4px}
+  .paper-card .pdf-tag.limited{background:#f3f4f6;color:#888;font-weight:500}
+  .paper-card .readbtn-disabled{background:#f3f4f6;color:#888;border:1px solid var(--border);border-radius:18px;padding:7px 18px;font-size:14px;font-weight:500;cursor:not-allowed;font-style:italic}
+  .loadmore{background:var(--accent-bg);color:var(--accent);border:1px solid var(--accent-bd);border-radius:20px;padding:7px 18px;font-size:14px;font-weight:500;cursor:pointer;margin:4px 0}
+  .loadmore:hover{background:var(--accent-bd);color:#fff}
+  .paper-card .seg{color:var(--muted);font-size:12px}
+  .paper-card .seg .seg-text{font-family:var(--mono);font-size:11px}
+  .paper-card .title{font-size:14px;font-weight:600;color:var(--text);line-height:1.4;margin:2px 0 4px}
+  .paper-card .authors{font-size:13px;color:#3c4048;margin:0 0 6px;line-height:1.5}
+  .paper-card .authors .author{margin-right:10px}
+  .paper-card .authors sup{color:var(--accent);font-size:10px;margin-left:1px;font-weight:600}
+  .paper-card .authors .more{color:var(--muted);font-size:12px}
+  .paper-card .meta{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+  .paper-card .meta b{color:var(--text);font-weight:500}
+  .paper-card .meta .doi{font-family:var(--mono);font-size:12px}
+  .paper-card .meta code{font-family:var(--mono);font-size:11px;background:#f3f4f6;padding:1px 4px;border-radius:3px}
+  .paper-card .abs{font-size:14px;line-height:1.6;color:#3c4048;background:#fafbfc;padding:10px 14px;border-radius:8px;margin:6px 0 10px;border:1px solid #f1f2f5}
+  .paper-card .abs .toggle{color:var(--accent);cursor:pointer;margin-left:4px;font-size:13px}
+  .paper-card .keywords{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
+  .paper-card .keywords span{background:var(--accent-bg);color:var(--accent);font-size:12px;border-radius:10px;padding:1px 8px}
+  .paper-card .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+  .paper-card .detail-anchor{margin-top:10px}
+  .paper-card .detail-anchor .paper-detail{margin:0;border-color:var(--accent-bd);box-shadow:inset 0 0 0 1px rgba(0,0,0,.02)}
+  .paper-card .detail-anchor .detail-close{display:block;margin:0 0 8px auto;background:#fff;color:var(--muted);border:1px solid var(--border);border-radius:14px;padding:4px 14px;font-size:13px;cursor:pointer}
+  .paper-card .detail-anchor .detail-close:hover{color:var(--accent);border-color:var(--accent-bd)}
+  .paper-card .detail-anchor .detail-loading{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#fafbfc;border:1px dashed var(--border);border-radius:10px;font-size:14px;color:var(--muted)}
+  .paper-card .detail-anchor .detail-loading .spin{width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .paper-card .readbtn{background:#1f2329;color:#fff;border:none;border-radius:18px;padding:7px 18px;font-size:14px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:6px}
+  .paper-card .readbtn:hover{background:#333}
+  .paper-card .readbtn:disabled{opacity:.5;cursor:not-allowed}
+  .paper-card .refbtn,.paper-card .figbtn{background:var(--panel);color:var(--accent);
+            border:1px solid var(--accent-bd);border-radius:18px;padding:6px 14px;
+            font-size:13px;font-weight:500;cursor:pointer}
+  .paper-card .refbtn:hover,.paper-card .figbtn:hover{background:var(--accent-bg)}
+  /* 语义片段引用卡片（semantic_search 输出，仿 Sciverse 原文片段样式） */
+  .paper-mini{background:#fff;border:1px solid var(--border);border-radius:12px;padding:18px 20px;margin:0 0 12px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  .paper-mini .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .paper-mini .pdf-tag{background:#f0f4f8;color:#3b6d11;font-size:12px;font-weight:600;padding:2px 10px;border-radius:12px;letter-spacing:.4px}
+  .paper-mini .seg{color:var(--muted);font-size:12px}
+  .paper-mini .seg .seg-text{font-family:var(--mono);font-size:11px}
+  .paper-mini .title{font-size:14px;font-weight:600;color:var(--text);line-height:1.4;margin:2px 0 6px}
+  .paper-mini .meta{font-size:12px;color:var(--muted);margin-bottom:10px}
+  .paper-mini .meta code{font-family:var(--mono);font-size:11px;background:#f3f4f6;padding:2px 6px;border-radius:3px}
+  .paper-mini .section{border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:10px}
+  .paper-mini .section-header{background:#1f2329;color:#fff;padding:8px 14px;font-size:13px;font-weight:500;display:flex;align-items:center;gap:6px}
+  .paper-mini .section-body{padding:12px 16px;background:#fff}
+  .paper-mini .chunk{white-space:pre-wrap;font-size:15px;line-height:1.7;color:var(--text)}
+  .paper-mini .actions{display:flex;justify-content:flex-end}
+  .paper-mini .detail-anchor{margin-top:10px}
+  .paper-mini .detail-anchor .paper-detail{margin:0;border-color:var(--accent-bd)}
+  .paper-mini .detail-anchor .detail-close{display:block;margin:0 0 8px auto;background:#fff;color:var(--muted);border:1px solid var(--border);border-radius:14px;padding:4px 14px;font-size:13px;cursor:pointer}
+  .paper-mini .readbtn{background:#1f2329;color:#fff;border:none;border-radius:18px;padding:6px 16px;font-size:13px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:4px}
+  .paper-mini .readbtn:hover{background:#333}
+  .hit-card{background:#fff;border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin:0 0 10px}
+  .err-msg{color:#a32d2d;background:#fcebeb;padding:9px 12px;border-radius:8px;font-size:13px;margin:4px 0;white-space:pre-wrap}
+  .card{background:#fff;border:1px solid var(--accent);border-radius:10px;padding:12px 14px;margin:4px 44px 12px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .card .q{font-size:13px;font-weight:500;margin-bottom:8px}
+  .card .opts{display:flex;flex-wrap:wrap;gap:8px}
+  .card .opt{background:var(--accent-bg);color:var(--accent);border:1px solid var(--accent-bd);border-radius:16px;padding:5px 14px;font-size:13px;cursor:pointer}
+  .card .opt:hover{background:var(--accent-bd)}
+  .card .opt-chosen,.card .opt:disabled{opacity:.5;background:var(--panel);color:var(--muted);border-color:var(--border);cursor:not-allowed;text-decoration:line-through}
+  .fig-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:4px 44px 12px}
+  .fig-card{border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#fff}
+  .fig-card img{width:100%;height:130px;object-fit:contain;background:#fff;display:block;cursor:pointer}
+  .fig-card img:hover{opacity:.92}
+  .fig-card .cap{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;font-size:13px;color:var(--muted);word-break:break-all}
+  .fig-card .cap-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fig-dl{background:var(--accent-bg);color:var(--accent);border:1px solid var(--accent-bd);
+          border-radius:6px;padding:2px 8px;font-size:13px;cursor:pointer;flex-shrink:0}
+  .fig-dl:hover{background:var(--accent);color:#fff}
+  /* 大图预览 lightbox */
+  #lightbox{position:fixed;inset:0;z-index:999;display:none}
+  #lightbox.show{display:block}
+  #lightbox .lb-mask{position:absolute;inset:0;background:rgba(0,0,0,.62)}
+  #lightbox .lb-body{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+          background:#fff;border-radius:12px;padding:12px;display:flex;flex-direction:column;
+          gap:8px;max-width:92vw;max-height:92vh;box-shadow:0 12px 48px rgba(0,0,0,.35)}
+  #lightbox .lb-body img{max-width:86vw;max-height:78vh;object-fit:contain;display:block}
+  #lightbox .lb-cap{font-size:12px;color:var(--muted);word-break:break-all;max-width:86vw;padding-right:28px}
+  #lightbox .lb-close{position:absolute;top:-13px;right:-13px;width:30px;height:30px;border-radius:50%;
+          background:#333;color:#fff;border:none;font-size:17px;line-height:1;cursor:pointer}
+  #lightbox .lb-close:hover{background:#555}
+  /* 自定义确认弹窗（避免浏览器原生 confirm 在标题里显示 localhost:8020） */
+  #confirm-modal{position:fixed;inset:0;z-index:1000;display:none}
+  #confirm-modal.show{display:flex;align-items:center;justify-content:center}
+  #confirm-modal .cf-mask{position:absolute;inset:0;background:rgba(0,0,0,.42)}
+  #confirm-modal .cf-box{position:relative;background:#fff;border-radius:10px;padding:24px 28px 20px;
+          max-width:420px;min-width:320px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+  #confirm-modal .cf-title{font-size:14px;color:var(--text);margin-bottom:18px;line-height:1.6;word-break:break-word}
+  #confirm-modal .cf-actions{display:flex;justify-content:flex-end;gap:8px}
+  #confirm-modal .cf-btn{padding:6px 18px;border-radius:6px;border:1px solid var(--border);
+          background:#fff;color:var(--text);font-size:13px;cursor:pointer}
+  #confirm-modal .cf-btn:hover{background:#f3f4f6}
+  #confirm-modal .cf-btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  #confirm-modal .cf-btn.primary:hover{background:#4a6890}
+  /* 读全文详情内的图片提取区 */
+  .detail-fig-zone{margin-top:12px}
+  .detail-fig-zone .fig-grid{margin:8px 0 0}
+  .detail-collapse-row{display:flex;justify-content:center;padding:10px 0 4px}
+  .detail-collapse-btn{background:transparent!important;color:var(--accent)!important;
+                      border:2px solid var(--accent)!important;border-radius:999px;
+                      padding:6px 26px!important;font-weight:500}
+  .detail-collapse-btn:hover{background:var(--accent-bg)!important}
+  .typing::after{content:"▍";animation:blink 1s infinite}
+  @keyframes blink{50%{opacity:0}}
+  .composer{background:var(--panel);border-top:1px solid var(--border);padding:12px 24px 14px;flex-shrink:0}
+  .composer-inner{max-width:none;margin:0}
+  .input-row{position:relative;display:flex;gap:8px;align-items:flex-end;background:#fff;border:1px solid var(--border);border-radius:14px;padding:8px 10px 8px 14px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+  .input-row:focus-within{border-color:var(--accent);box-shadow:0 2px 12px rgba(24,95,165,.15)}
+  .input-row textarea{flex:1;resize:none;border:none;outline:none;padding:6px 0;background:transparent;font-size:14px;font-family:inherit;line-height:1.5;max-height:160px;min-height:26px}
+  .input-row .send{background:var(--accent);color:#fff;border:none;border-radius:10px;width:38px;height:38px;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .input-row .send:hover{opacity:.92}
+  .input-row .send:disabled{opacity:.5;cursor:not-allowed}
+  .composer-tip{margin-top:8px;font-size:12px;color:var(--muted);text-align:center}
+  /* ---------- 入口模式切换 ---------- */
+  .mode-tabs{display:flex;gap:8px;margin-bottom:10px}
+  .mode-tab{background:var(--panel);color:var(--muted);border:1px solid var(--border);
+            border-radius:8px;padding:6px 14px;font-size:13px;cursor:pointer;
+            transition:all .15s}
+  .mode-tab:hover{border-color:var(--accent-bd);color:var(--accent)}
+  .mode-tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  /* ---------- 字段筛选面板 ---------- */
+  .filter-panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;
+                padding:12px 14px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px}
+  .filter-panel.hidden{display:none}
+  .f-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .f-row label{font-size:12px;color:var(--muted);flex-shrink:0}
+  .f-input{background:var(--bg);border:1px solid var(--border);border-radius:6px;
+           padding:6px 10px;font-size:13px;outline:none;min-width:0;flex:1}
+  .f-input.narrow{flex:0 0 80px;max-width:90px}
+  .f-input:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-bg)}
+  .f-select{background:var(--bg);border:1px solid var(--border);border-radius:6px;
+            padding:6px 8px;font-size:13px;outline:none;cursor:pointer}
+  .f-sep{color:var(--muted);font-size:13px}
+  .f-hint{font-size:12px;color:var(--muted)}
+  .f-submit{background:var(--accent);color:#fff;border:none;border-radius:6px;
+            padding:6px 18px;font-size:13px;cursor:pointer;margin-left:auto}
+  .f-submit:hover{opacity:.92}
+  .f-submit:disabled{opacity:.5;cursor:not-allowed}
+  .empty{align-self:center;margin:auto;text-align:center;color:var(--muted);padding:24px 12px}
+  .empty .big{font-size:30px;margin-bottom:10px}
+  .empty .examples{margin-top:14px;display:flex;flex-direction:column;gap:8px;align-items:center}
+  .empty .examples .ex{background:#fff;border:1px solid var(--border);border-radius:12px;padding:9px 16px;font-size:14px;color:var(--text);cursor:pointer;max-width:520px;text-align:left;transition:border-color .12s}
+  .empty .examples .ex:hover{border-color:var(--accent);color:var(--accent)}
+</style>
+</head>
+<body>
+
+<!-- 登录 / 注册 -->
+<div id="auth-page">
+  <div class="auth-card">
+    <div class="logo"><img src="logo.png" alt="logo" style="height:52px"></div>
+    <div class="name">PageHelper</div>
+    <div class="sub">论文检索助手 · Sciverse 学术数据层</div>
+    <div class="err" id="authErr"></div>
+    <div class="field">
+      <label>邮箱</label>
+      <input id="a-email" type="email" placeholder="you@example.com">
+    </div>
+    <div class="field">
+      <label>密码</label>
+      <input id="a-pass" type="password" placeholder="至少 6 位">
+    </div>
+    <button class="btn" id="authBtn" onclick="doAuth()">登 录</button>
+    <div class="switch" id="authSwitch">没有账号？<a onclick="toggleAuthMode()">去注册</a></div>
+  </div>
+</div>
+
+<!-- 主界面 -->
+<div id="app-page" class="hidden">
+  <div class="layout">
+    <aside>
+      <div class="user-info">
+        <div class="avatar" id="uAvatar">研</div>
+        <div class="name" id="uName"></div>
+        <button class="logout" onclick="logout()">退出</button>
+      </div>
+      <div class="sidebar-actions">
+        <button class="new-btn" onclick="newSession()">＋ 新建会话</button>
+      </div>
+      <div class="history-title">历史记录</div>
+      <div id="history"></div>
+    </aside>
+    <main>
+      <div class="chat-head">
+        <h1>PageHelper · 论文检索助手</h1>
+        <span class="st">自然语言找论文 · 智能判断检索方式 · 全文 / 图表 / 引用</span>
+      </div>
+      <div id="msgs"></div>
+      <div class="composer">
+        <div class="composer-inner">
+          <div class="mode-tabs">
+            <button class="mode-tab active" data-mode="natural" title="自然语言提问，Agent 自动选检索方式">① 自然语言</button>
+            <button class="mode-tab" data-mode="filter" title="语义检索 + 条件收窄（年份/期刊/语言/被引，对应 agentic-search filters）">② 语义检索 + 条件</button>
+          </div>
+          <div id="filter-panel" class="filter-panel hidden">
+            <input id="f-query" class="f-input" placeholder="检索词（agentic-search 必填，语义搜索词）">
+            <div class="f-row">
+              <label>年份</label>
+              <input id="f-year-from" class="f-input narrow" type="number" placeholder="起始 (gte)">
+              <span class="f-sep">—</span>
+              <input id="f-year-to" class="f-input narrow" type="number" placeholder="结束 (lte)">
+              <label>语言</label>
+              <select id="f-lang" class="f-select">
+                <option value="">不限</option><option value="en">英文 en</option><option value="zh">中文 zh</option>
+              </select>
+            </div>
+            <div class="f-row">
+              <label>引用 ≥</label>
+              <input id="f-cites" class="f-input narrow" type="number" placeholder="gte">
+              <label>高被引 ≥</label>
+              <input id="f-influ-cites" class="f-input narrow" type="number" placeholder="gte">
+              <span class="f-hint">相关度排序</span>
+            </div>
+            <div class="f-row">
+              <label>期刊/会议</label>
+              <input id="f-venue" class="f-input" placeholder="如 Nature / NeurIPS（venue_name_unified）">
+              <label>期刊类型</label>
+              <select id="f-venue-type" class="f-select">
+                <option value="">不限</option>
+                <option value="journal">journal</option>
+                <option value="conference">conference</option>
+                <option value="book series">book series</option>
+                <option value="repository">repository</option>
+              </select>
+            </div>
+            <div class="f-row">
+              <label>标题精确</label>
+              <input id="f-title" class="f-input" placeholder="按 title 字段精确匹配">
+              <label>作者</label>
+              <input id="f-author" class="f-input" placeholder="作者名（支持多作者）">
+            </div>
+            <div class="f-row">
+              <label>发表日期</label>
+              <input id="f-date" class="f-input" placeholder="YYYY-MM-DD 或 {gte:2020,lte:2025}">
+            </div>
+            <div class="f-row">
+              <label>主题</label>
+              <input id="f-topic" class="f-input" placeholder="primary_topic（主主题名）">
+              <label>主题逻辑</label>
+              <select id="f-topic-logic" class="f-select">
+                <option value="or">or</option>
+                <option value="and">and</option>
+              </select>
+              <label>主题领域</label>
+              <select id="f-topic-domain" class="f-select">
+                <option value="">不限</option>
+                <option value="Physical Sciences">Physical Sciences</option>
+                <option value="Social Sciences">Social Sciences</option>
+                <option value="Health Sciences">Health Sciences</option>
+                <option value="Life Sciences">Life Sciences</option>
+              </select>
+            </div>
+            <div class="f-row f-actions">
+              <span class="f-hint">agentic-search filters · 不填的字段不出现在请求里</span>
+              <button id="f-submit" class="f-submit">检索</button>
+            </div>
+          </div>
+          <div class="input-row">
+            <textarea id="inp" rows="1" placeholder="用一句话描述你想找的论文，例如：帮我找固态电池相关的论文，近3年、按被引量排序"></textarea>
+            <button class="send" id="sendBtn" onclick="send()" title="发送（Enter）">↑</button>
+          </div>
+          <div class="composer-tip">助手会自动判断用结构化筛选还是语义检索，并把结果整理给你（Enter 发送，Shift+Enter 换行）</div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+const API = new URLSearchParams(location.search).get('api')
+        || (location.port === '8020' ? '' : 'http://127.0.0.1:8020');
+const TOKEN_KEY = 'ph_token';
+let currentSession = '';
+let sending = false;
+const $ = id => document.getElementById(id);
+
+function token() { return localStorage.getItem(TOKEN_KEY) || ''; }
+function authHeader() { return { 'Authorization': 'Bearer ' + token(), 'Content-Type': 'application/json' }; }
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+/* 作者列表渲染（带 sup 角标，仿 Sciverse 详情页样式） */
+function renderAuthors(authors) {
+  if (!authors || !Array.isArray(authors) || !authors.length) return '';
+  const names = authors.map(a => {
+    if (typeof a === 'string') return a;
+    return a.display_name || a.name || '';
+  }).filter(Boolean);
+  if (!names.length) return '';
+  const html = names.slice(0, 5).map((n, i) =>
+    `<span class="author">${esc(n)}<sup>${i + 1}</sup></span>`
+  ).join('');
+  const more = names.length > 5 ? ` <span class="more">等 ${names.length} 人</span>` : '';
+  return `<div class="authors">${html}${more}</div>`;
+}
+function fmtTime(ts) {
+  const d = new Date(ts * 1000);
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getMonth()+1}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/* ---------- 认证 ---------- */
+let authMode = 'login';
+function toggleAuthMode() {
+  authMode = authMode === 'login' ? 'register' : 'login';
+  $('authBtn').textContent = authMode === 'login' ? '登 录' : '注 册';
+  $('authSwitch').innerHTML = authMode === 'login'
+    ? '没有账号？<a onclick="toggleAuthMode()">去注册</a>'
+    : '已有账号？<a onclick="toggleAuthMode()">去登录</a>';
+  $('authErr').style.display = 'none';
+}
+async function doAuth() {
+  const email = $('a-email').value.trim();
+  const password = $('a-pass').value;
+  $('authErr').style.display = 'none';
+  if (!email || !password) { showAuthErr('请填写邮箱和密码'); return; }
+  if (authMode === 'register' && password.length < 6) { showAuthErr('密码至少 6 位'); return; }
+  const btn = $('authBtn'); btn.disabled = true; btn.textContent = '…';
+  try {
+    const path = authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
+    const r = await fetch(API + path, { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }) });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || data.error || '认证失败');
+    localStorage.setItem(TOKEN_KEY, data.token);
+    localStorage.setItem('ph_user', JSON.stringify(data.user));
+    enterApp();
+  } catch (e) { showAuthErr(e.message); }
+  finally { btn.disabled = false; btn.textContent = authMode === 'login' ? '登 录' : '注 册'; }
+}
+function showAuthErr(msg) { const e = $('authErr'); e.textContent = msg; e.style.display = 'block'; }
+function logout() {
+  localStorage.removeItem(TOKEN_KEY); localStorage.removeItem('ph_user');
+  currentSession = '';
+  $('app-page').classList.add('hidden');
+  $('auth-page').style.display = 'flex';
+  $('a-pass').value = '';
+}
+
+/* ---------- 应用入口 ---------- */
+async function enterApp() {
+  $('auth-page').style.display = 'none';
+  $('app-page').classList.remove('hidden');
+  let u = {};
+  try { u = JSON.parse(localStorage.getItem('ph_user') || '{}'); } catch {}
+  $('uName').textContent = u.display_name || u.username || '用户';
+  $('uAvatar').textContent = (u.display_name || u.username || '研').slice(0, 1);
+  await refreshSessions();
+  showEmpty();
+}
+
+async function init() {
+  const t = token();
+  if (!t) return; // 显示登录页
+  try {
+    const r = await fetch(API + '/api/auth/me', { headers: { 'Authorization': 'Bearer ' + t } });
+    if (!r.ok) { localStorage.removeItem(TOKEN_KEY); return; }
+    const data = await r.json();
+    localStorage.setItem('ph_user', JSON.stringify(data.user));
+    enterApp();
+  } catch { localStorage.removeItem(TOKEN_KEY); }
+}
+
+/* ---------- 会话 ---------- */
+async function refreshSessions() {
+  try {
+    const r = await fetch(API + '/api/sessions', { headers: authHeader() });
+    if (r.status === 401) { logout(); return; }
+    const d = await r.json();
+    const h = $('history'); h.innerHTML = '';
+    if (!d.sessions.length) { h.innerHTML = '<div class="hist-item" style="color:var(--muted)">暂无历史</div>'; return; }
+    d.sessions.forEach(s => {
+      const it = document.createElement('div');
+      it.className = 'hist-item' + (s.id === currentSession ? ' active' : '');
+      it.innerHTML = `<div class="t">${esc(s.title)}</div>
+        <div class="time">${fmtTime(s.updated_at)} · ${s.msg_count} 条</div>
+        <button class="del" title="删除会话">×</button>`;
+      it.querySelector('.del').onclick = (e) => { e.stopPropagation(); deleteSession(s.id); };
+      it.onclick = () => openSession(s.id);
+      h.appendChild(it);
+    });
+  } catch {}
+}
+async function deleteSession(id) {
+  if (!await showConfirm('确定删除该会话？此操作不可恢复。')) return;
+  try {
+    await fetch(API + '/api/sessions/' + id, { method: 'DELETE', headers: authHeader() });
+    if (currentSession === id) { currentSession = ''; showEmpty(); }
+    await refreshSessions();
+  } catch (e) { showConfirm('删除失败：' + e.message, '我知道了', ''); }
+}
+function newSession() {
+  currentSession = '';
+  showEmpty();
+  refreshSessions();
+  const inp = $('inp');
+  inp.value = '';
+  inp.style.height = 'auto';  // 重置自适应高度（避免上次输入多行后残留行高）
+  inp.focus();
+}
+async function openSession(id) {
+  currentSession = id;
+  const r = await fetch(API + '/api/sessions/' + id, { headers: authHeader() });
+  const d = await r.json();
+  $('msgs').innerHTML = '';
+  (d.messages || []).forEach(m => renderHistoryMessage(m));
+  $('msgs').scrollTop = $('msgs').scrollHeight;
+  refreshSessions();
+  // 切换历史会话时清空输入框（避免上次输入内容残留）
+  const inp = $('inp');
+  inp.value = '';
+  inp.style.height = 'auto';
+}
+/* 历史消息原样还原：user→气泡；assistant text→气泡；card→引导按钮；tool_result→结果卡片 */
+function renderHistoryMessage(m) {
+  if (m.role === 'user') {
+    appendMsg('user', esc(m.content).replace(/\n/g, '<br>'));
+    return;
+  }
+  if (m.type === 'card') {
+    // 新格式：m.content 是卡片 result_str（含 __card__）
+    const card = tryParseCard(m.content);
+    if (card) { renderCard(card); return; }
+    // 老格式兼容：m.content 是 ask_clarification 的 args_str（{question, options, multi_select}，无 __card__）
+    try {
+      const c = JSON.parse(m.content);
+      if (c && Array.isArray(c.options) && c.question) {
+        renderCard({ __card__: true, question: c.question, options: c.options, multi_select: !!c.multi_select });
+        return;
+      }
+    } catch {}
+  }
+  if (m.type === 'tool_result' && m.content) {
+    addToolLine(m.tool_name || '', '', m.content);
+    return;
+  }
+  appendAssistantMsg(m.content || '', false);
+}
+function showEmpty() {
+  $('msgs').innerHTML = `<div class="empty"><div class="big">🔎</div>
+    <div>用自然语言描述你想找的论文，助手会自动判断检索方式</div>
+    <div class="examples">
+      <div class="ex" onclick="quickSend('帮我找固态电池相关的论文，近5年、按被引量排序')">⚡ 帮我找固态电池相关的论文，近5年、按被引量排序</div>
+      <div class="ex" onclick="quickSend('固态电池界面阻抗的最新研究进展有哪些？')">⚡ 固态电池界面阻抗的最新研究进展有哪些？</div>
+      <div class="ex" onclick="quickSend('帮我找 Nature 期刊上关于大语言模型的论文，近3年')">⚡ 帮我找 Nature 期刊上关于大语言模型的论文，近3年</div>
+    </div></div>`;
+}
+function quickSend(text) { $('inp').value = text; send(); }
+
+/* ---------- 消息渲染 ---------- */
+function appendMsg(role, html) {
+  const wrap = document.createElement('div'); wrap.className = 'msg ' + role;
+  const b = document.createElement('div'); b.className = 'bubble'; b.innerHTML = html;
+  wrap.appendChild(b); $('msgs').appendChild(wrap);
+  // 记录最近一条 user msg 元素：所有工具调用结果都回溯到这一行（用户的"溯源"位置）
+  // 坐标不在这里算——_userMsgY() 在滚动时实时计算，避免布局未完成读到错误值
+  if (role === 'user') lastUserMsgEl = wrap;
+  $('msgs').scrollTop = $('msgs').scrollHeight; return b;
+}
+function appendAssistantMsg(content, typing) {
+  const wrap = document.createElement('div'); wrap.className = 'msg assistant';
+  const b = document.createElement('div'); b.className = 'bubble';
+  if (typing) b.innerHTML = '<span class="typing">思考中…</span>';
+  else if (content) renderMd(b, content);
+  wrap.appendChild(b); $('msgs').appendChild(wrap); $('msgs').scrollTop = $('msgs').scrollHeight; return b;
+}
+function tryParseCard(text) {
+  const s = (text || '').trim(); if (!s) return null;
+  // 1. 直接 JSON.parse（最快路径）
+  try { const obj = JSON.parse(s); if (obj && obj.__card__) return obj; } catch {}
+  // 2. 括号平衡扫描（兼容字符串内含 { } 的场景，regex 字符类 [^{}]* 会截断）
+  const start = s.indexOf('{"');
+  if (start >= 0) {
+    let depth = 0, inStr = false, escape = false;
+    for (let i = start; i < s.length; i++) {
+      const ch = s[i];
+      if (escape) { escape = false; continue; }
+      if (ch === '\\') { escape = true; continue; }
+      if (ch === '"') { inStr = !inStr; continue; }
+      if (inStr) continue;
+      if (ch === '{') depth++;
+      else if (ch === '}') {
+        depth--;
+        if (depth === 0) {
+          try {
+            const obj = JSON.parse(s.slice(start, i + 1));
+            if (obj && obj.__card__) return obj;
+          } catch {}
+          break;
+        }
+      }
+    }
+  }
+  return null;
+}
+/* 工具 JSON → 表格/列表（模型若贴出工具数据，前端渲染成可读结果） */
+function toolJsonToHtml(seg) {
+  try {
+    const o = JSON.parse(seg);
+    if (o.__card__) return seg; // 卡片交给 renderCard
+    if (Array.isArray(o.results) && o.results.length) {
+      let h = '<table><thead><tr><th>标题</th><th>年份</th><th>期刊</th><th>被引</th></tr></thead><tbody>';
+      o.results.forEach(r => {
+        h += `<tr><td>${esc(r.title || '')}</td><td>${r.year ?? ''}</td><td>${esc(r.venue || '')}</td><td>${r.citation_count ?? ''}</td></tr>`;
+      });
+      return h + '</tbody></table>';
+    }
+    if (Array.isArray(o.hits) && o.hits.length) {
+      let h = '<div style="margin:6px 0">';
+      o.hits.forEach(x => {
+        h += `<div style="border-bottom:1px solid var(--border);padding:6px 0">
+          <div style="font-weight:500;font-size:14px">${esc(x.title || '')}</div>
+          <div class="meta" style="font-size:12px;color:var(--muted);font-family:var(--mono)">${esc(x.doc_id || '')} · offset=${x.offset ?? 0} · score=${x.score ?? 0}</div>
+          <div style="font-size:13px;color:#3c4048">${esc((x.chunk || '').slice(0, 400))}</div></div>`;
+      });
+      return h + '</div>';
+    }
+  } catch {}
+  return '（工具返回的原始数据）';
+}
+/* 括号平衡扫描：把文本中嵌入的工具 JSON 替换为占位符 */
+function mdWithToolTables(md) {
+  const phs = [];
+  let out = '', i = 0;
+  while (i < md.length) {
+    const ch0 = md[i];
+    if (ch0 === '{' || ch0 === '[') {
+      let depth = 0, j = i, inStr = false;
+      for (; j < md.length; j++) {
+        const ch = md[j];
+        if (inStr) { if (ch === '\\') j++; else if (ch === '"') inStr = false; continue; }
+        if (ch === '"') inStr = true;
+        else if (ch === '{' || ch === '[') depth++;
+        else if (ch === '}' || ch === ']') { depth--; if (depth === 0) { j++; break; } }
+      }
+      const seg = md.slice(i, j);
+      if (seg.length > 100 && /"(results|hits|fields|total_count)"/.test(seg)) {
+        const k = phs.length;
+        phs.push(seg);
+        out += `@@TOOLJSON${k}@@`;
+      } else out += seg;
+      i = j;
+    } else { out += ch0; i++; }
+  }
+  let html;
+  try { html = marked.parse(out); } catch { html = out; }
+  phs.forEach((seg, k) => { html = html.split(`@@TOOLJSON${k}@@`).join(toolJsonToHtml(seg)); });
+  return html;
+}
+function renderMd(bubble, md) {
+  // 第一道防线：直接用原始 md 解析卡片（在 marked 解析之前，避免 JSON 被
+  //              mdWithToolTables 的占位符替换 / marked 转义破坏导致偶发解析失败）
+  const card = tryParseCard(md);
+  if (card) { renderCard(card); return; }
+  // 第二道防线：marked 解析后用 textContent 重试（兼容 Agent 输出混在 markdown 里的卡片）
+  bubble.innerHTML = mdWithToolTables(md || '');
+  const card2 = tryParseCard(bubble.textContent);
+  if (card2) { bubble.style.display = 'none'; renderCard(card2); return; }
+}
+function renderCard(card) {
+  const c = document.createElement('div'); c.className = 'card';
+  // 截断防止论文标题过长撑爆卡片
+  const q = (card.question || '').length > 90 ? (card.question || '').slice(0, 90) + '…' : (card.question || '');
+  c.innerHTML = `<div class="q">${esc(q)}</div><div class="opts"></div>`;
+  const opts = c.querySelector('.opts');
+  // 渲染引导卡时 lastUserMsgEl 仍是原始问题 A（引导卡 appendChild 不更新它）——
+  // 闭包捕获一次，之后无论点几次/点哪个选项都固定用 A，杜绝累积拼接
+  const origA = (lastUserMsgEl && lastUserMsgEl.querySelector('.bubble'))
+    ? (lastUserMsgEl.querySelector('.bubble').innerText || '').trim() : '';
+  // 上下文论文：DOM 里「最近一个 paper-card」的 doc_id + 标题（前端渲染过它）
+  // —— 把这些数据传给 LLM，让 LLM 直接拿到 doc_id，避免二次询问
+  const docBtns = $('msgs').querySelectorAll('.paper-card .readbtn[data-doc], .paper-mini .readbtn[data-doc]');
+  const lastBtn = docBtns[docBtns.length - 1];
+  const ctxDoc = lastBtn ? lastBtn.dataset.doc : '';
+  const ctxTitle = lastBtn && lastBtn.closest('.paper-card, .paper-mini')
+    ? (lastBtn.closest('.paper-card, .paper-mini').querySelector('.title')?.textContent?.trim() || '') : '';
+  // 收集当前 msgs 里所有已展示的 doc_id ——「④ 换一批」时拼进 fullMsg 让 LLM 当 exclude_doc_ids 去重
+  // （不依赖 LLM 记忆上次结果，彻底解决 doc 重复问题）
+  const prevDocIds = Array.from(docBtns).map(b => b.dataset.doc).filter(Boolean);
+  (card.options || []).forEach(o => {
+    const b = document.createElement('button'); b.className = 'opt';
+    b.textContent = o.length > 40 ? o.slice(0, 40) + '…' : o;
+    b.title = o;
+    // 引导卡点击：保留引导卡作为历史（不删除），选项置灰标记已选，
+    // 把「原问题 A + 引导卡问题 + 论文 doc_id/标题 + 用户选择 o」发给 LLM
+    // —— LLM 根据选择动态决定调哪个 API（不固定写死路由；气泡显示短文本 o）
+    b.onclick = () => {
+      // 保留引导卡 + 标记已选（disabled + 视觉变化），不删除 DOM
+      b.disabled = true;
+      b.classList.add('opt-chosen');
+      try {
+        let fullMsg = '';
+        if (origA) fullMsg += `原问题：${origA}\n`;
+        if (card.question) fullMsg += `引导卡问题：${card.question}\n`;
+        if (ctxDoc) fullMsg += `当前论文 doc_id：${ctxDoc}\n论文标题：${ctxTitle}\n`;
+        // ④ 换一批：把 msgs 已渲染的 doc_id 列表拼进 fullMsg——LLM 直接拿去当 exclude_doc_ids 排除去重
+        // （不再依赖 LLM 记忆上次结果，避免 doc 重复出现）
+        if (o.includes('换一批') && prevDocIds.length) {
+          fullMsg += `已展示 doc_id（换一批需排除）：${prevDocIds.join(',')}\n`;
+        }
+        fullMsg += `用户选择的检索方式：${o}`;
+        Promise.resolve(send(fullMsg, null, o)).catch((e) => {
+          console.error('[card-option send]', e);
+          addError('操作失败：' + (e && e.message || e));
+        });
+      } catch (e) {
+        console.error('[card-option sync]', e);
+        addError('操作失败：' + (e && e.message || e));
+      }
+    };
+    opts.appendChild(b);
+  });
+  $('msgs').appendChild(c);
+}
+function renderFigures(figs) {
+  if (!figs || !figs.length) return;
+  const grid = document.createElement('div'); grid.className = 'fig-grid';
+  figs.forEach(f => { if (!f.b64) return;
+    const d = document.createElement('div'); d.className = 'fig-card';
+    d.innerHTML = `<img src="${f.b64}" alt="${esc(f.file_name)}"><div class="cap"><span class="cap-name">${esc(f.file_name)}</span><button class="fig-dl" title="下载原图">↓</button></div>`;
+    // 点击看大图（lightbox）
+    d.querySelector('img').onclick = () => openLightbox(f.b64, f.file_name);
+    // 下载原图（b64 → Blob → a.download）
+    d.querySelector('.fig-dl').onclick = (e) => { e.stopPropagation(); downloadB64(f.b64, f.file_name); };
+    grid.appendChild(d);
+  });
+  if (grid.children.length) { $('msgs').appendChild(grid); }
+}
+// ---------- 图表大图预览 + 下载 ----------
+function openLightbox(src, name) {
+  let lb = $('lightbox');
+  if (!lb) {
+    lb = document.createElement('div'); lb.id = 'lightbox';
+    lb.innerHTML = '<div class="lb-mask"></div><div class="lb-body"><img><div class="lb-cap"></div><button class="lb-close" title="关闭">×</button></div>';
+    lb.querySelector('.lb-mask').onclick = closeLightbox;
+    lb.querySelector('.lb-close').onclick = closeLightbox;
+    document.body.appendChild(lb);
+  }
+  lb.querySelector('img').src = src;
+  lb.querySelector('.lb-cap').textContent = name || '';
+  lb.classList.add('show');
+}
+function closeLightbox() {
+  const lb = $('lightbox'); if (lb) lb.classList.remove('show');
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
+/* 自定义确认弹窗（无 URL 标题，Promise 形式异步） */
+function showConfirm(message, okText = '确定', cancelText = '取消') {
+  return new Promise(resolve => {
+    let m = $('confirm-modal');
+    if (!m) {
+      m = document.createElement('div'); m.id = 'confirm-modal';
+      m.innerHTML = '<div class="cf-mask"></div><div class="cf-box">'
+        + '<div class="cf-title"></div>'
+        + '<div class="cf-actions">'
+        +   `<button class="cf-btn primary" data-act="ok">${okText}</button>`
+        +   `<button class="cf-btn" data-act="cancel">${cancelText}</button>`
+        + '</div></div>';
+      document.body.appendChild(m);
+    } else {
+      m.querySelector('[data-act="ok"]').textContent = okText;
+      m.querySelector('[data-act="cancel"]').textContent = cancelText;
+    }
+    m.querySelector('.cf-title').textContent = message;
+    const close = (ans) => { m.classList.remove('show'); cleanup(); resolve(ans); };
+    const cleanup = () => {
+      m.querySelector('.cf-mask').onclick = null;
+      m.querySelector('[data-act="ok"]').onclick = null;
+      m.querySelector('[data-act="cancel"]').onclick = null;
+      document.removeEventListener('keydown', onKey);
+    };
+    const onKey = (e) => { if (e.key === 'Escape') close(false); else if (e.key === 'Enter') close(true); };
+    m.querySelector('.cf-mask').onclick = () => close(false);
+    m.querySelector('[data-act="ok"]').onclick = () => close(true);
+    m.querySelector('[data-act="cancel"]').onclick = () => close(false);
+    document.addEventListener('keydown', onKey);
+    m.classList.add('show');
+  });
+}
+function downloadB64(b64, name) {
+  try {
+    const a = document.createElement('a');
+    a.href = b64;
+    a.download = name || ('fig-' + Date.now() + '.png');
+    document.body.appendChild(a); a.click(); a.remove();
+  } catch (e) { addError('下载失败：' + e.message); }
+}
+function addToolLine(name, args, result) {
+  // 引导卡片：ask_clarification 的 __card__ 标记可能出现在 args 或 result 里
+  let parsed = tryParseCard(args);
+  // 解析 result JSON（先解析供后续分支使用）
+  let r = null;
+  try { r = result ? JSON.parse(result) : null; } catch {}
+  if (!parsed && r && r.__card__) parsed = r;  // 兼容 __card__ 在 result
+  if (parsed) { renderCard(parsed); return; }
+  if (r && Array.isArray(r.figures)) { renderFigures(r.figures); return; }
+  if (r && r.error) {
+    const d = document.createElement('div'); d.className = 'err-msg'; d.textContent = `工具错误：${r.error}`;
+    $('msgs').appendChild(d); return;
+  }
+  // search_papers 结果 → 论文卡片（PDF 风格 + 读全文按钮）
+  if (r && Array.isArray(r.results) && r.results.length) {
+    const head = document.createElement('div');
+    head.className = 'tool-line';
+    head.innerHTML = `<span class="dot"></span>调用工具 <span class="nm">${esc(name)}</span> · 命中 <b>${r.results.length}</b> 条`;
+    $('msgs').appendChild(head);
+    r.results.forEach(p => {
+      const wrap = document.createElement('div'); wrap.className = 'paper-card';
+      const kws = (p.keywords || []).slice(0, 6);
+      // 分英文/中文标题（仿官网）
+      const titles = Array.isArray(p.titles) ? p.titles : [];
+      const titleEn = p.title || '';
+      const titleCn = titles.find(t => t && t !== titleEn) || '';
+      const authors = Array.isArray(p.authors) ? p.authors : [];
+      const authorsHtml = authors.slice(0, 6).map(a => esc(a)).join(' ');
+      wrap.innerHTML = `
+        <div class="head"><span class="pdf-tag ${p.has_fulltext ? 'ok' : 'limited'}">PDF${p.has_fulltext ? '' : ' · 仅元数据'}</span>
+          <span class="seg"><span class="seg-text">摘要 · ${esc((p.abstract || '').length)} 字符</span></span></div>
+        <div class="title">${esc(titleEn || '(无标题)')}</div>
+        ${titleCn ? `<div class="subtitle">${esc(titleCn)}</div>` : ''}
+        ${authorsHtml ? `<div class="authors" style="font-size:13px;color:var(--muted);margin:4px 0 8px">${authorsHtml}</div>` : ''}
+        ${renderAuthors(p.authors)}
+        <div class="meta">
+          <span>${esc(String(p.year ?? '—'))}</span>
+          ${p.venue ? `· <b>${esc(p.venue)}</b>` : ''}
+          ${p.citation_count != null ? `· 引用 <b>${p.citation_count}</b>` : ''}
+          ${p.doi ? `· DOI: <span class="doi">${esc(p.doi)}</span>` : ''}
+          ${p.doc_id ? `· <code>${esc(String(p.doc_id).slice(0,12))}…</code>` : ''}
+        </div>
+        ${p.abstract ? `<div class="abs" data-collapsed>${esc(p.abstract).slice(0, 300)}${p.abstract.length > 300 ? '… <span class="toggle">展开</span>' : ''}</div>` : ''}
+        ${kws.length ? `<div class="keywords">${kws.map(k => `<span>${esc(k)}</span>`).join('')}</div>` : ''}
+        <div class="actions">
+          ${p.unique_id ? `<button class="refbtn" data-unique="${esc(p.unique_id)}" data-title="${esc(p.title||'')}" title="查看引用/被引/相关工作">看引用 ›</button>` : ''}
+          ${p.has_fulltext ? `<button class="readbtn" data-doc="${esc(p.doc_id)}" data-meta='${esc(JSON.stringify({title:p.title||'',titles:p.titles||[],authors:p.authors||[],venue:p.venue||'',year:p.year,doi:p.doi||'',citation_count:p.citation_count,abstract:p.abstract||''}))}'>读全文 ›</button>`
+            : `<span class="readbtn-disabled" title="本论文全文受版权或访问限制，无法读取">全文受限</span>`}
+          ${p.has_fulltext ? `<button class="figbtn" data-doc="${esc(p.doc_id)}" data-title="${esc(p.title||'')}" title="提取论文中的图表">看图表 ›</button>` : ''}
+        </div>
+        <div class="detail-anchor"></div>`;
+      // 展开/折叠摘要
+      const abs = wrap.querySelector('.abs');
+      if (abs) {
+        const toggle = abs.querySelector('.toggle');
+        if (toggle) toggle.onclick = (e) => {
+          e.stopPropagation();
+          const collapsed = abs.dataset.collapsed !== 'false';
+          if (collapsed) {
+            abs.innerHTML = esc(p.abstract).replace(/\n/g, '<br>') + ' <span class="toggle">收起</span>';
+            abs.dataset.collapsed = 'false';
+            abs.querySelector('.toggle').onclick = arguments.callee;
+          }
+        };
+      }
+      // 读全文按钮 → 原地展开（详情渲染进本卡片内的 .detail-anchor）
+      const rb = wrap.querySelector('.readbtn');
+      if (rb) {
+        const anchorEl = wrap.querySelector('.detail-anchor');
+        rb.onclick = () => {
+          // 已展开 → 收起（toggle 交互，仿官网）
+          if (anchorEl.querySelector('.paper-detail')) { anchorEl.innerHTML = ''; _stopAnchor(); return; }
+          // 不主动设 scrollTop：用户点按钮时按钮在视口内，详情在 wrap 内部自然展开
+          // (overflow-anchor: none 已保证 DOM 增高不滚)，避免 scrollTop 被强拉到 wrap 顶部≈user msg 位置
+          loadPaperDetail(rb.dataset.doc, JSON.parse(rb.dataset.meta), anchorEl, wrap);
+        };
+      }
+      // 看引用 → send 一条提示给 Agent，触发 get_relations
+      const refb = wrap.querySelector('.refbtn');
+      if (refb) {
+        refb.onclick = () => {
+          // 不强拉 scrollTop（理由同上）
+          const uid = refb.dataset.unique, title = refb.dataset.title;
+          send(`看引用关系：unique_id=${uid}，title=${title}，请用 get_relations 查 REFERENCES`, wrap);
+        };
+      }
+      // 看图表 → send 一条提示给 Agent，触发 get_figures
+      const figb = wrap.querySelector('.figbtn');
+      if (figb) {
+        figb.onclick = () => {
+          // 不强拉 scrollTop（理由同上）
+          const doc = figb.dataset.doc, title = figb.dataset.title;
+          send(`看这篇的图表：doc_id=${doc}，title=${title}，请用 get_figures 提取图片`, wrap);
+        };
+      }
+      $('msgs').appendChild(wrap);
+    });
+    // agent 工具输出不滚动（用户输入 A 后画面停在 A 顶部，B 从 A 下方出现，用户自己滚动）
+    return;
+  }
+  // semantic_search 结果 → 段落引用卡片（仿 Sciverse 原文片段样式）
+  if (r && Array.isArray(r.hits) && r.hits.length) {
+    const head = document.createElement('div');
+    head.className = 'tool-line';
+    head.innerHTML = `<span class="dot"></span>调用工具 <span class="nm">${esc(name)}</span> · 命中 <b>${r.hits.length}</b> 条片段`;
+    $('msgs').appendChild(head);
+    r.hits.forEach(h => {
+      const wrap = document.createElement('div'); wrap.className = 'paper-mini';
+      wrap.innerHTML = `
+        <div class="head">
+          <span class="pdf-tag">PDF</span>
+          <span class="seg"><span class="seg-text">片段 · offset ${h.offset ?? 0} · score ${h.score ?? 0}</span></span>
+        </div>
+        <div class="title">${esc(h.title || '(无标题)')}</div>
+        <div class="meta">
+          ${h.doc_id ? `<code># doc_id · ${esc(String(h.doc_id).slice(0,16))}${String(h.doc_id).length > 16 ? '…' : ''}</code>` : ''}
+        </div>
+        <div class="section">
+          <div class="section-header"><span class="ic">📄</span>原文片段</div>
+          <div class="section-body">
+            <div class="chunk">${esc(h.chunk || '')}</div>
+          </div>
+        </div>
+        <div class="actions">
+          ${h.doc_id ? `<button class="readbtn" data-doc="${esc(h.doc_id)}">读全文 ›</button>` : ''}
+        </div>
+        <div class="detail-anchor"></div>`;
+      const rb = wrap.querySelector('.readbtn');
+      if (rb) {
+        const anchorEl = wrap.querySelector('.detail-anchor');
+        rb.onclick = () => {
+          if (anchorEl.querySelector('.paper-detail')) { anchorEl.innerHTML = ''; _stopAnchor(); return; }
+          // 不强拉 scrollTop（理由同 paper-card readbtn）
+          loadPaperDetail(rb.dataset.doc, {
+            title: h.title || '', venue: '', year: '', doi: '', citation_count: ''
+          }, anchorEl, wrap);
+        };
+      }
+      $('msgs').appendChild(wrap);
+    });
+    // agent 工具输出不滚动
+    return;
+  }
+  // read_fulltext → 论文详情卡片（含元信息 + 加载下一段）
+  if (r && (r.doc_id || r.text) && (r.next_offset !== undefined || r.more !== undefined || r.offset !== undefined)) {
+    renderPaperDetail(name, r);
+    return;
+  }
+  // read_fulltext 兜底（旧格式）
+  if (r && r.text) {
+    const head = document.createElement('div');
+    head.className = 'tool-line';
+    head.innerHTML = `<span class="dot"></span>调用工具 <span class="nm">${esc(name)}</span> · doc_id=<code>${esc(r.doc_id || '')}</code> · ${r.chars ?? 0} 字${r.truncated ? ' · 已截断' : ''}`;
+    $('msgs').appendChild(head);
+    const d = document.createElement('div'); d.className = 'textblock';
+    d.textContent = r.text;
+    $('msgs').appendChild(d); return;
+  }
+  // get_relations 结果
+  if (r && Array.isArray(r.results)) {
+    const head = document.createElement('div');
+    head.innerHTML = `<span class="dot"></span>调用工具 <span class="nm">${esc(name)}</span> · ${esc(r.relation || 'references')} · 共 <b>${r.total_count ?? r.results.length}</b> 条`;
+    head.className = 'tool-line';
+    $('msgs').appendChild(head);
+    r.results.forEach(p => {
+      const d = document.createElement('div'); d.className = 'hit-card';
+      d.innerHTML = `<div class="title">${esc(p.title || '')}</div>
+        <div class="src">${esc((p.authors && Array.isArray(p.authors) ? p.authors.slice(0,3).join(', ') : '') || '')}${p.year ? ' · '+p.year : ''}${p.doi ? ' · '+esc(p.doi) : ''}</div>`;
+      $('msgs').appendChild(d);
+    });
+    return;
+  }
+  // 兜底：折叠显示
+  const line = document.createElement('div'); line.className = 'tool-line';
+  line.innerHTML = `<span class="dot"></span>调用工具 <span class="nm">${esc(name)}</span>
+    <details><summary>查看详情</summary><pre>${esc(args || '')}${result ? '\n→ ' + esc(String(result).slice(0, 300)) : ''}</pre></details>`;
+  $('msgs').appendChild(line);
+}
+
+/* ---------- Sciverse content 预处理（公式 LaTeX→HTML、占位符→img） ---------- */
+// 上下标用 HTML <sup>/<sub> 标签（字体无关、视觉统一），不用 Unicode 上下标字符
+const _MATH_CMD = {'\\sim':'~','\\approx':'≈','\\times':'×','\\geq':'≥','\\le':'≤','\\leq':'≤','\\rightarrow':'→','\\to':'→',
+  '\\leftarrow':'←','\\circ':'°','\\cdot':'·','\\infty':'∞','\\pm':'±','\\neq':'≠','\\equiv':'≡',
+  '\\alpha':'α','\\beta':'β','\\gamma':'γ','\\delta':'δ','\\epsilon':'ε','\\zeta':'ζ','\\eta':'η','\\theta':'θ','\\iota':'ι','\\kappa':'κ',
+  '\\lambda':'λ','\\mu':'μ','\\nu':'ν','\\xi':'ξ','\\omicron':'ο','\\pi':'π','\\rho':'ρ','\\sigma':'σ','\\tau':'τ','\\upsilon':'υ',
+  '\\phi':'φ','\\varphi':'ϕ','\\chi':'χ','\\psi':'ψ','\\omega':'ω',
+  '\\Gamma':'Γ','\\Delta':'Δ','\\Theta':'Θ','\\Lambda':'Λ','\\Xi':'Ξ','\\Pi':'Π','\\Sigma':'Σ','\\Upsilon':'Υ','\\Phi':'Φ','\\Psi':'Ψ','\\Omega':'Ω'};
+function processMath(s) {
+  if (!s) return '';
+  // 文本模式命令（\mathrm/\mathbf/...）支持三种写法：\command{...} / \command X / \commandX
+  // 第一步：把无花括号简写先转成花括号形式（兼容 LaTeX 自动闭合的 ) ] 作为参数边界）
+  s = s.replace(/\\(mathrm|mathbf|mathit|textrm|textsf|text|mathsf)\s+([a-zA-Z]+)/g, '\\$1{$2}');
+  s = s.replace(/\\(mathrm|mathbf|mathit|textrm|textsf|text|mathsf)([a-zA-Z]+)(?=[\s_)$\]}]|$|[^a-zA-Z])/g, '\\$1{$2}');
+  // 第二步：删除文本命令（保留内容）。兼容 LaTeX 自动闭合：\mathrm{Li)} 的 ) 是闭合符，需一并删除
+  s = s.replace(/\\(mathrm|mathbf|mathit|textrm|textsf|text|mathsf)\{([^{}]*?)\}(?:\)|\])?/g, '$2');
+  // \frac{a}{b} → a/b
+  s = s.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '$1/$2');
+  // \sqrt{x} → √x
+  s = s.replace(/\\sqrt\{([^{}]+)\}/g, '√$1');
+  // 其他命令替换
+  s = s.replace(/\\[a-zA-Z]+/g, m => _MATH_CMD[m] !== undefined ? _MATH_CMD[m] : m);
+  // 上标 ^{...} / ^x → HTML <sup>
+  s = s.replace(/\^\{([^{}]+)\}/g, '<sup>$1</sup>');
+  s = s.replace(/\^([0-9a-zA-Z+\-])/g, '<sup>$1</sup>');
+  // 下标 _{...} / _x → HTML <sub>
+  s = s.replace(/_\{([^{}]+)\}/g, '<sub>$1</sub>');
+  s = s.replace(/_([0-9a-zA-Z+\-])/g, '<sub>$1</sub>');
+  return s;
+}
+// 把 $$..$$ 与 $..$ 替换为 <span class="math"> HTML（让 marked 当 inline HTML 原样输出）
+function renderMathInText(text) {
+  if (!text) return text;
+  // $$...$$ 块级优先
+  text = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, m) => `<div class="math-block">${processMath(m)}</div>`);
+  // $...$ 行级（允许 LaTeX 命令里的反斜杠）
+  text = text.replace(/\$([^$\n]+?)\$/g, (_, m) => `<span class="math-inline">${processMath(m)}</span>`);
+  return text;
+}
+// Sciverse 两种占位符格式 → <img>
+function renderImagePlaceholders(text) {
+  if (!text) return text;
+  // ① 非标准占位符 ![{dt=.../ht=12/hash.ext}]（alt 含花括号 + hash 文件名）
+  text = text.replace(/!\[(\{[^}]*?(?:[\w-]+\.(?:png|jpe?g|gif|webp|svg))\s*)\]/gi,
+    (match, alt) => {
+      const m = alt.match(/[\w-]+\.(?:png|jpe?g|gif|webp|svg)/i);
+      return m ? `<img data-sciverse-file="${m[0]}" alt="${alt}">` : match;
+    });
+  // ② 标准 markdown ![alt](path) → 同样只设 data-sciverse-file，不设 src
+  // 避免浏览器在 chunk.innerHTML 赋值时立即触发相对路径请求（会 404）
+  text = text.replace(/!\[([^\]]*)\]\(([^)]+\.(?:png|jpe?g|gif|webp|svg))\)/gi,
+    (_, alt, src) => `<img data-sciverse-file="${src}" alt="${alt}">`);
+  return text;
+}
+
+function addError(msg) {
+  const d = document.createElement('div'); d.className = 'err-msg'; d.textContent = msg;
+  $('msgs').appendChild(d);
+  // 错误必须立刻可见——滚到 user msg 底部（让用户看到错误，不会因为零滚动卡在视口外）
+  if (lastUserMsgEl) {
+    const y = _elY(lastUserMsgEl) + (lastUserMsgEl.offsetHeight || 0);
+    $('msgs').scrollTop = Math.max(0, y);
+  }
+}
+
+/* ---------- 从 search_papers 结果卡片直接读全文（不走 Agent） ---------- */
+async function loadPaperDetail(doc_id, meta, anchor, anchorWrap) {
+  // anchor 存在 → 原地展开（渲染进该卡片的 .detail-anchor 容器）
+  // anchor 为空 → 追加到消息流底部（历史会话回显等兜底场景）
+  // 绝不滚动 scrollTop：
+  //   - scrollIntoView/强设都会让 scrollTop 减少 → paper-mini/paper-card 顶部对齐视口顶部 →
+  //     user msg 出现在视口内 → 用户感觉"跳回输入处"
+  //   - 用户点按钮时按钮已在视口内，详情在 wrap 内部自然展开（overflow-anchor: none 保证不滚）
+  //   - 展开后 paper-mini 增高是布局合理变化：按钮被推下、详情在下方填充
+  let loading = null;
+  if (anchor) {
+    anchor.innerHTML = '';
+    loading = document.createElement('div');
+    loading.className = 'detail-loading';
+    loading.innerHTML = '<span class="spin"></span><span>正在加载全文…</span>';
+    anchor.appendChild(loading);
+  } else {
+    loading = document.createElement('div');
+    loading.className = 'tool-line'; loading.textContent = '加载全文中…';
+    $('msgs').appendChild(loading); $('msgs').scrollTop = $('msgs').scrollHeight;
+  }
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    const t = token(); if (t) headers['Authorization'] = 'Bearer ' + t;
+    const r = await fetch(API + '/api/tool/read_fulltext', {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        doc_id, limit: 8000,
+        title: meta.title || '',
+        titles: meta.titles || [],
+        authors: meta.authors || [],
+        venue: meta.venue || '',
+        year: meta.year != null ? String(meta.year) : '',
+        citation_count: (meta.citation_count != null && meta.citation_count !== '')
+          ? Number(meta.citation_count) : null,
+        doi: meta.doi || '',
+        abstract: meta.abstract || ''
+      })
+    });
+    if (!r.ok) {
+      // 兼容后端 HTTPException 的多种 detail 形式
+      let detail;
+      try { detail = await r.json(); } catch { detail = null; }
+      let msg;
+      if (typeof detail === 'string') msg = detail;
+      else if (detail && typeof detail.detail === 'string') msg = detail.detail;
+      else if (detail && Array.isArray(detail.detail)) msg = detail.detail.map(x => x.msg || JSON.stringify(x)).join('; ');
+      else if (detail) msg = JSON.stringify(detail);
+      else msg = 'HTTP ' + r.status;
+      throw new Error(msg);
+    }
+    const data = await r.json();
+    loading.remove();
+    // 兼容 data.error 是字符串 / 对象 / 嵌套结构
+    if (data && data.error != null) {
+      const errStr = typeof data.error === 'string' ? data.error : JSON.stringify(data.error);
+      if (anchor) {
+        anchor.innerHTML = `<div class="detail-loading" style="color:#a32d2d;border-color:#f0caca;background:#fdf5f5">⚠️ 读全文失败：${esc(errStr)}</div>`;
+      } else addError('读全文失败：' + errStr);
+      return;
+    }
+    renderPaperDetail('read_fulltext', data, anchor);
+  } catch (e) {
+    loading.remove();
+    const msg = (e && e.message) ? e.message : (e ? String(e) : '未知错误');
+    if (anchor) {
+      anchor.innerHTML = `<div class="detail-loading" style="color:#a32d2d;border-color:#f0caca;background:#fdf5f5">⚠️ 读全文失败：${esc(msg)}</div>`;
+    } else addError('读全文失败：' + msg);
+    console.error('[loadPaperDetail]', e);
+  }
+}
+
+/* ---------- 论文详情卡片（仿 Sciverse 阅读视图） ---------- */
+function renderPaperDetail(toolName, r, anchor) {
+  const docId = r.doc_id || '';
+  const titleEn = r.title || '(加载元信息失败)';
+  const titles = Array.isArray(r.titles) ? r.titles : [];
+  const titleCn = titles.find(t => t && t !== titleEn) || '';
+  const venue = r.venue || '';
+  const year = r.year || '—';
+  const cites = r.citation_count ?? '—';
+  const doi = r.doi || '';
+  const authors = Array.isArray(r.authors) ? r.authors : [];
+  const firstText = r.text || '';
+  const more = !!r.more;
+  let nextOffset = r.next_offset;
+  const limit = r.limit || (r.offset ? r.offset + (r.chars || 0) : 2048);
+
+  const wrap = document.createElement('div'); wrap.className = 'paper-detail';
+
+  // 顶部：PDF tag + 段计数（默认 ●○○○○ = 读首段）
+  const head = document.createElement('div'); head.className = 'head';
+  head.innerHTML = `<span class="pdf-tag">PDF</span>
+    <span class="seg"><span class="dots" data-dots>●○○○○</span>
+    <span class="seg-text" data-seg>已读 ${r.chars || firstText.length || 0} 字节 · 1/5 段</span></span>`;
+  wrap.appendChild(head);
+
+  // 主标题（英文，如官网样式）
+  const h2 = document.createElement('h2'); h2.className = 'title'; h2.textContent = titleEn;
+  wrap.appendChild(h2);
+
+  // 元信息行
+  const metaEl = document.createElement('div'); metaEl.className = 'meta';
+  const doiHtml = doi ? ` ·  <span class="doi">doi:<span class="doi-text">${esc(doi)}</span></span>` : '';
+  metaEl.innerHTML = `
+    <span>${esc(String(year))}</span>
+    ${venue ? `· <i>${esc(venue)}</i>` : ''}
+    ${cites !== '—' ? `·  引用 <b>${cites}</b> 次` : ''}${doiHtml}`;
+  wrap.appendChild(metaEl);
+
+  // 中文小标题（如果有）
+  if (titleCn) {
+    const subT = document.createElement('div'); subT.className = 'subtitle';
+    subT.textContent = titleCn;
+    wrap.appendChild(subT);
+  }
+
+  // 作者行（带 sup 角标仿官网：<sup>1</sup> 等）
+  if (authors.length) {
+    const authEl = document.createElement('div'); authEl.className = 'authors';
+    authEl.innerHTML = authors.slice(0, 10).map((a, i) => {
+      const sup = i < 5 ? `<sup>1</sup>` : (i < 8 ? `<sup>2</sup>` : `<sup>*</sup>`);
+      const tpl = `<a>${esc(a)}${sup}</a>`;
+      return tpl;
+    }).join('<b>·</b>');
+    wrap.appendChild(authEl);
+  }
+
+  // 分隔线
+  const hr = document.createElement('hr'); hr.className = 'divider';
+  wrap.appendChild(hr);
+
+  // 折叠条：已移除 —— 默认直接展开（元信息 + 正文 + 操作一体化）
+  // 内容主体（默认展开）
+  const body = document.createElement('div'); body.className = 'content-body'; body.style.display = 'block';
+  const secMeta = document.createElement('div'); secMeta.className = 'sec-meta';
+  secMeta.innerHTML = `<code># doc_id · ${esc(docId)}</code>
+    <span><b data-read>${r.chars || firstText.length || 0}</b> 字节</span>`;
+  body.appendChild(secMeta);
+  // 正文：Markdown 渲染（marked + DOMPurify 防 XSS）
+  const chunk = document.createElement('div'); chunk.className = 'chunk md-body';
+  try {
+    // 预处理：Sciverse content 含 LaTeX 数学 ($..$ / $$..$$) 与非标准图片占位符 ![{...hash.ext}]
+    // 先转 inline HTML（让 marked 原样输出），再交给 marked.parse
+    let md = firstText || '';
+    md = renderImagePlaceholders(md);
+    // 全文先跑 processMath：处理正文里裸的 LaTeX 命令（无 $..$ 包裹的那种，如 \mathrm{Li}_{6.4}）
+    md = processMath(md);
+    // 再处理 $..$ 包裹的（包 span + 内部再 processMath 一次，幂等）
+    md = renderMathInText(md);
+    chunk.innerHTML = DOMPurify.sanitize(marked.parse(md, { mangle: false, headerIds: false }));
+  } catch (e) {
+    chunk.textContent = firstText;
+  }
+  // 正文图片走资源代理：img 元素只有 data-sciverse-file（无 src，避免浏览器自动加载相对路径 404）
+  // fetch 拿到 blob 后注入 src = blob:URL（内存中，不发起 HTTP 请求）
+  chunk.querySelectorAll('img').forEach(img => {
+    // 已经是完整 URL / data URL → 跳过（理论上不再出现，保留兜底）
+    if (img.src && (/^https?:\/\//i.test(img.src) || /^data:/i.test(img.src))) return;
+    // 优先 data-sciverse-file（renderImagePlaceholders 写入），兜底从 alt 提 hash
+    let file = img.dataset.sciverseFile;
+    if (!file && img.alt) {
+      const m = img.alt.match(/[\w-]+\.(?:png|jpe?g|gif|webp|svg)\b/i);
+      if (m) file = m[0];
+    }
+    if (!file) return;
+    img.dataset.sciverseFile = file;
+    img.classList.add('md-img-loading');
+    const headers = {};
+    const t = token(); if (t) headers['Authorization'] = 'Bearer ' + t;
+    // Sciverse resource 端点需要完整 file_name（含 dt=.../ht=.../ 前缀）；后端 /api/resource 代理透传
+    fetch(API + '/api/resource?file_name=' + encodeURIComponent(file), { headers })
+      .then(r => r.ok ? r.blob() : Promise.reject(new Error('HTTP ' + r.status)))
+      .then(blob => {
+        img.src = URL.createObjectURL(blob);  // blob: URL，浏览器直接显示，不再发 HTTP 请求
+        img.classList.remove('md-img-loading');
+        img.classList.add('md-img-loaded');
+      })
+      .catch(() => {
+        img.classList.remove('md-img-loading');
+        img.classList.add('md-img-failed');
+        img.alt = (img.alt || '') + ' (加载失败: ' + file + ')';
+      });
+  });
+  body.appendChild(chunk);
+  const loadbar = document.createElement('div'); loadbar.className = 'loadbar';
+  const loadbtn = document.createElement('button'); loadbtn.className = 'loadbtn';
+  loadbtn.innerHTML = '加载下一段 <span style="font-size:16px">›</span>';
+  const dlbtn = document.createElement('button'); dlbtn.className = 'dlbtn';
+  dlbtn.innerHTML = '导出 .txt ↓';
+  // 全部图片：首次点击加载，之后点击折叠/展开（不重复请求）
+  const allfigbtn = document.createElement('button'); allfigbtn.className = 'dlbtn';
+  allfigbtn.innerHTML = '全部图片';
+  allfigbtn.title = '提取本篇论文正文中的全部图表（再次点击折叠）';
+  let figLoaded = false;
+  loadbar.appendChild(allfigbtn); loadbar.appendChild(loadbtn); loadbar.appendChild(dlbtn);
+  body.appendChild(loadbar);
+  // 全部图片加载区（渲染在 loadbar 下方）
+  const figZone = document.createElement('div'); figZone.className = 'detail-fig-zone'; figZone.style.display = 'none';
+  body.appendChild(figZone);
+  allfigbtn.onclick = async () => {
+    // 已加载 → 切换折叠（不重复请求）
+    if (figLoaded) {
+      const collapsed = figZone.style.display !== 'none';
+      figZone.style.display = collapsed ? 'none' : '';
+      allfigbtn.innerHTML = collapsed ? '全部图片' : '收起图片';
+      return;
+    }
+    allfigbtn.disabled = true; allfigbtn.textContent = '提取中…';
+    figZone.style.display = '';
+    figZone.innerHTML = '<div class="detail-loading"><span class="spin"></span><span>正在提取全文图片…</span></div>';
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      const t = token(); if (t) headers['Authorization'] = 'Bearer ' + t;
+      const res = await fetch(API + '/api/paper/figures', { method: 'POST', headers,
+        body: JSON.stringify({ doc_id: docId, max_figs: 20 }) });
+      if (!res.ok) throw new Error(((await res.json()).detail) || ('HTTP ' + res.status));
+      const data = await res.json();
+      figZone.innerHTML = '';
+      if (!data.figures || !data.figures.length) {
+        figZone.innerHTML = '<div class="source">本篇论文正文中没有提取到图片资源</div>';
+      } else {
+        const inner = document.createElement('div'); inner.className = 'fig-grid';
+        data.figures.forEach(f => {
+          if (!f.b64) return;
+          const c = document.createElement('div'); c.className = 'fig-card';
+          c.innerHTML = `<img src="${f.b64}" alt="${esc(f.file_name)}"><div class="cap"><span class="cap-name">${esc(f.file_name)}</span><button class="fig-dl" title="下载原图">↓</button></div>`;
+          c.querySelector('img').onclick = () => openLightbox(f.b64, f.file_name);
+          c.querySelector('.fig-dl').onclick = (e) => { e.stopPropagation(); downloadB64(f.b64, f.file_name); };
+          inner.appendChild(c);
+        });
+        figZone.appendChild(inner);
+      }
+      figLoaded = true;
+      allfigbtn.innerHTML = '收起图片';
+    } catch (e) {
+      figZone.innerHTML = `<div class="source" style="color:#a32d2d">图片提取失败：${esc(e.message)}</div>`;
+      allfigbtn.innerHTML = '全部图片';
+    } finally {
+      allfigbtn.disabled = false;
+    }
+  };
+  const source = document.createElement('div'); source.className = 'source';
+  source.textContent = `片段来自 GET /content · limit=${limit}`;
+  body.appendChild(source);
+  wrap.appendChild(body);
+
+  // 底部收起/展开按钮（独立于 wrap，固定在详情区尾部，让收起后按钮仍在可见——支持再展开）
+  const btnRow = document.createElement('div');
+  btnRow.className = 'detail-collapse-row';
+  btnRow.innerHTML = `<button class="dlbtn detail-collapse-btn">收起全文</button>`;
+  // toggle：收起/展开详情（wrap 隐藏但 btnRow 保留——始终可见可点）
+  const toggleDetail = () => {
+    const collapsed = wrap.style.display === 'none';
+    wrap.style.display = collapsed ? '' : 'none';
+    btnRow.querySelector('button').textContent = collapsed ? '收起全文' : '展开全文';
+    btnRow.querySelector('button').title = collapsed ? '收起全文' : '展开全文';
+    // 容器内：closeBtn 跟着 toggle（顶部收起按钮）
+    if (anchor) {
+      const closeBtn = wrap.previousElementSibling;
+      if (closeBtn && closeBtn.classList.contains('detail-close')) {
+        closeBtn.style.display = collapsed ? '' : 'none';
+      }
+      // 滚到论文卡片顶部——避免 overflow-anchor:none 下详情被切换时周边内容涌入视口
+      const card = anchor.closest && anchor.closest('.paper-card, .paper-mini');
+      if (card) card.scrollIntoView({ behavior: 'auto', block: 'start' });
+    }
+  };
+  btnRow.querySelector('button').onclick = toggleDetail;
+
+  // 加载下一段
+  if (!more || nextOffset == null) loadbtn.style.display = 'none';
+  loadbtn.onclick = async () => {
+    loadbtn.disabled = true; loadbtn.textContent = '加载中…';
+    try {
+      const r2 = await fetch(API + `/api/content?doc_id=${encodeURIComponent(docId)}&offset=${nextOffset}&limit=${limit}`,
+        { headers: { 'Authorization': 'Bearer ' + token() } });
+      if (!r2.ok) throw new Error((await r2.json()).detail || 'HTTP ' + r2.status);
+      const data = await r2.json();
+      // 与首段 chunk 一致：Markdown + LaTeX + 图片代理（修复加载下一段公式不渲染）
+      const newChunk = document.createElement('div'); newChunk.className = 'chunk md-body';
+      try {
+        let md = data.text || '';
+        md = renderImagePlaceholders(md);
+        md = processMath(md);          // 全文 LaTeX 预处理（处理裸 \mathrm{...}）
+        md = renderMathInText(md);     // 处理 $..$ 包裹
+        newChunk.innerHTML = DOMPurify.sanitize(marked.parse(md, { mangle: false, headerIds: false }));
+      } catch (e) {
+        newChunk.textContent = data.text || '';
+      }
+      newChunk.querySelectorAll('img').forEach(img => {
+        if (img.src && (/^https?:\/\//i.test(img.src) || /^data:/i.test(img.src))) return;
+        let file = img.dataset.sciverseFile;
+        if (!file && img.alt) { const m = img.alt.match(/[\w-]+\.(?:png|jpe?g|gif|webp|svg)\b/i); if (m) file = m[0]; }
+        if (!file) return;
+        img.dataset.sciverseFile = file;
+        img.classList.add('md-img-loading');
+        const headers = {};
+        const t = token(); if (t) headers['Authorization'] = 'Bearer ' + t;
+        fetch(API + '/api/resource?file_name=' + encodeURIComponent(file), { headers })
+          .then(r => r.ok ? r.blob() : Promise.reject(new Error('HTTP ' + r.status)))
+          .then(blob => { img.src = URL.createObjectURL(blob); img.classList.remove('md-img-loading'); img.classList.add('md-img-loaded'); })
+          .catch(() => { img.classList.remove('md-img-loading'); img.classList.add('md-img-failed'); img.alt = (img.alt || '') + ' (加载失败: ' + file + ')'; });
+      });
+      body.insertBefore(newChunk, loadbar);
+      const prevRead = parseInt(secMeta.querySelector('[data-read]').textContent) || 0;
+      const total = prevRead + (data.chars || 0);
+      secMeta.querySelector('[data-read]').textContent = total;
+      // 段计数点（1→5）
+      const segments = Math.min(5, Math.max(1, Math.ceil(total / limit)));
+      wrap.querySelector('[data-dots]').textContent = '●'.repeat(segments) + '○'.repeat(5 - segments);
+      wrap.querySelector('[data-seg]').textContent =
+        `已读 ${total} 字节 · ${segments}/5 段 · ${data.more ? '还有更多' : '已读完'}`;
+      if (data.more && data.next_offset != null) {
+        nextOffset = data.next_offset;
+        loadbtn.disabled = false;
+        loadbtn.innerHTML = '加载下一段 <span style="font-size:16px">›</span>';
+      } else { loadbtn.style.display = 'none'; }
+    } catch (e) {
+      loadbtn.disabled = false; loadbtn.innerHTML = '加载下一段 <span style="font-size:16px">›</span>';
+      addError('加载失败：' + e.message);
+    }
+  };
+  // 导出按钮
+  dlbtn.onclick = () => {
+    const chunks = Array.from(body.querySelectorAll('.chunk')).map(c => c.textContent);
+    const txt = `# ${titleEn || docId}\n# doc_id: ${docId}\n\n` + chunks.join('\n\n');
+    const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `${(titleEn || docId).slice(0, 50)}.txt`;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  if (anchor) {
+    // 原地展开：清空锚点 → 渲染详情；点击「收起」可还原
+    anchor.innerHTML = '';
+    anchor.appendChild(wrap);
+    // 按钮在 wrap 之后（独立于 wrap，wrap 隐藏时按钮仍可见可点再展开）
+    anchor.appendChild(btnRow);
+    // 不调 scrollIntoView：详情展开后 anchor 增高可能沉到视口底部以下，
+    // scrollIntoView(nearest) 会把它滚到视口底部边缘 → 页面跳到最下面。
+    // 用户点 readbtn 时按钮已在视口内，详情在 wrap 内部自然展开即可
+    // 顶部加「收起」按钮（仿官网缩放动画交互）
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'detail-close';
+    closeBtn.innerHTML = '收起 ✕';
+    closeBtn.onclick = toggleDetail;
+    anchor.insertBefore(closeBtn, wrap);
+  } else {
+    $('msgs').appendChild(wrap);
+    $('msgs').appendChild(btnRow);  // wrap 之后；wrap 隐藏时按钮仍可见可点再展开
+  }
+}
+
+/* ---------- 发送（LLM 不写文字，tool 结果直达前端） ---------- */
+
+async function runFilterSearch() {
+  const btn = $('f-submit');
+  // 收集所有 12 个字段（严格对应 agentic-search filters 字段表）
+  const query = $('f-query').value.trim();
+  const year_from = parseInt($('f-year-from').value);
+  const year_to = parseInt($('f-year-to').value);
+  const lang = $('f-lang').value;
+  const cites = parseInt($('f-cites').value);
+  const influCites = parseInt($('f-influ-cites').value);
+  const venue = $('f-venue').value.trim();
+  const venueType = $('f-venue-type').value;
+  const title = $('f-title').value.trim();
+  const author = $('f-author').value.trim();
+  const date = $('f-date').value.trim();
+  const topic = $('f-topic').value.trim();
+  const topicLogic = $('f-topic-logic').value;
+  const topicDomain = $('f-topic-domain').value;
+
+  if (!query && !year_from && !year_to && !lang && !cites && !influCites &&
+      !venue && !venueType && !title && !author && !date && !topic && !topicDomain) {
+    addError('请至少填写一项条件');
+    return;
+  }
+
+  // 显示用户输入摘要
+  const summary = ['语义检索 + 条件'];
+  if (query) summary.push(`词：${query}`);
+  if (year_from || year_to) summary.push(`年份：${year_from || '不限'}—${year_to || '不限'}`);
+  if (lang) summary.push(`语言：${lang}`);
+  if (cites) summary.push(`引用≥${cites}`);
+  if (influCites) summary.push(`高被引≥${influCites}`);
+  if (venue) summary.push(`期刊：${venue}`);
+  if (venueType) summary.push(`类型：${venueType}`);
+  if (title) summary.push(`标题=${title}`);
+  if (author) summary.push(`作者=${author}`);
+  if (date) summary.push(`日期：${date}`);
+  if (topic) summary.push(`主题=${topic}`);
+  if (topicDomain) summary.push(`领域=${topicDomain}`);
+  appendMsg('user', esc(summary.join(' · ')));
+  // 隐藏欢迎/示例提示
+  const _empty = $('msgs').querySelector('.empty'); if (_empty) _empty.remove();
+  // 锚点：工具结果都回溯到「用户提交的表单摘要」那一行（溯源）
+  _startAnchor();
+
+  const pending = document.createElement('div');
+  pending.className = 'tool-line pending-loading';
+  pending.innerHTML = '<span class="spin"></span>正在检索…';
+  $('msgs').appendChild(pending);
+  $('msgs').scrollTop = _userMsgY();
+
+  btn.disabled = true;
+  try {
+    const body = {
+      mode: 'agentic', query,
+      year_from: Number.isFinite(year_from) ? year_from : null,
+      year_to: Number.isFinite(year_to) ? year_to : null,
+      year_preset: '',
+      venues: venue ? [venue] : [],
+      languages: lang ? [lang] : [],
+      citation_min: Number.isFinite(cites) ? cites : null,
+      title, author, topic,
+      venue_type: venueType,
+      published_date: date,
+      influential_citation_min: Number.isFinite(influCites) ? influCites : null,
+      topic_logic: topicLogic,
+      topic_domain: topicDomain,
+      page: 1, page_size: 20,
+    };
+    const res = await fetch(API + '/api/search', { method: 'POST',
+      headers: authHeader(), body: JSON.stringify(body) });
+    if (res.status === 401) { logout(); return; }
+    if (!res.ok) throw new Error((await res.json()).detail || 'HTTP ' + res.status);
+    const data = await res.json();
+    if (pending.parentNode) pending.remove();
+    if (!data.hits || !data.hits.length) { addError('没有命中结果，试试放宽条件或换检索词'); return; }
+    addToolLine('semantic_search', '', JSON.stringify({ hits: data.hits }));
+    $('inp').value = query || '';
+    refreshSessions();
+    // 结果到达后不滚动——agent 输出不影响用户位置
+  } catch (e) {
+    if (pending.parentNode) pending.remove();
+    addError('检索失败：' + e.message);
+  } finally {
+    btn.disabled = false;
+    _stopAnchor();
+    // 提交完成后自动折叠条件面板（节省视野；需要改条件再点 tab 展开）
+    collapseFilterPanel();
+  }
+}
+$('f-submit').onclick = runFilterSearch;
+// Enter 提交筛选（在 filter panel 内任意输入框聚焦时按 Enter 直接检索）
+// 全局锚点：agent 的任何输出（api 结果/引导卡/详情/引用）都【不抢用户滚动条】。
+// _startAnchor 只做一次性滚动（send 启动时让 user msg 可见），不启动 observer——
+// 用户滚动后不会被任何机制拉回。用户完全控制滚动位置。
+let lastUserMsgEl = null;
+function _elY(el) {
+  const msgs = $('msgs');
+  if (!el || !el.isConnected) return msgs.scrollTop;
+  const r = el.getBoundingClientRect();
+  const c = msgs.getBoundingClientRect();
+  return (r.top - c.top) + msgs.scrollTop - 12;
+}
+function _userMsgY() { return _elY(lastUserMsgEl); }
+function _startAnchor(targetEl) {
+  // 一次性滚到锚点元素（不持续锁定；agent 后续输出不影响滚动位置）
+  const y = _elY(targetEl || lastUserMsgEl);
+  if (y >= 0) $('msgs').scrollTop = y;
+}
+function _stopAnchor() {
+  // 保留兼容（无持续锁定时为 noop）
+}
+// 元素在滚动容器内是否完全可见（可见则不滚，避免无谓跳转）
+function _isVisibleInMsgs(el) {
+  const msgs = $('msgs');
+  if (!el || !el.isConnected) return false;
+  const r = el.getBoundingClientRect();
+  const c = msgs.getBoundingClientRect();
+  return r.top >= c.top && r.bottom <= c.bottom;
+}
+document.getElementById('filter-panel').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); runFilterSearch(); }
+});
+
+// 模式切换：点「② 语义检索 + 条件」tab 本身自适应折叠/展开（无额外按钮）
+document.querySelectorAll('.mode-tab').forEach(btn => {
+  btn.onclick = () => {
+    const mode = btn.dataset.mode;
+    const panel = document.getElementById('filter-panel');
+    if (mode === 'filter') {
+      // toggle：面板当前隐藏 → 展开；当前展开 → 折叠（回到自然语言）
+      const willShow = panel.classList.contains('hidden');
+      document.querySelectorAll('.mode-tab').forEach(b => b.classList.remove('active'));
+      if (willShow) btn.classList.add('active');
+      panel.classList.toggle('hidden', !willShow);
+      document.querySelector('.input-row').style.display = willShow ? 'none' : '';
+    } else {
+      // 自然语言
+      document.querySelectorAll('.mode-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      panel.classList.add('hidden');
+      document.querySelector('.input-row').style.display = '';
+    }
+  };
+});
+// 提交条件检索后自动折叠（面板收起、tab 回到自然语言高亮、恢复输入框）
+function collapseFilterPanel() {
+  const panel = document.getElementById('filter-panel');
+  panel.classList.add('hidden');
+  document.querySelectorAll('.mode-tab').forEach(b => b.classList.remove('active'));
+  const nat = document.querySelector('.mode-tab[data-mode="natural"]');
+  if (nat) nat.classList.add('active');
+  document.querySelector('.input-row').style.display = '';
+}
+
+async function send(text, anchorEl, displayText) {
+  const inp = $('inp');
+  const msg = (text !== undefined) ? text : inp.value.trim();
+  if (!msg) return;
+  // 顶替上一轮仍在跑的 send（SSE 流未结束时用户点引导卡选项——必须允许新 send）
+  if (sending && _sendAbort) { _sendAbort.abort(); }
+  if (text === undefined) inp.value = '';
+  // 气泡显示：引导卡选项用短文本（displayText），普通输入显示 msg 本身
+  appendMsg('user', esc(displayText || msg).replace(/\n/g, '<br>'));
+  // 锚点：
+  //   - 输入框/表单触发（anchorEl 为空）→ 回到「用户上一次输入」那一行（溯源）
+  //   - 论文卡片按钮触发（anchorEl=wrap）→ 锁在「按钮所在卡片」位置，原地展开不跳走
+  // 隐藏欢迎/示例提示（一旦用户发起对话就消失）
+  const _empty = $('msgs').querySelector('.empty'); if (_empty) _empty.remove();
+  sending = true; $('sendBtn').disabled = true;
+  // 用户输入 A 后：一次性滚到「user msg（A）顶部」——画面停在 A 和 B 之间
+  // （A 在视口顶部，agent 工具输出 B 从 A 下方开始出现）。
+  // 之后【不做任何持续锁定】：B/C 追加期间不抢滚动条，用户自己滚动阅读。
+  _startAnchor(anchorEl || null);
+  const pending = document.createElement('div');
+  pending.className = 'tool-line pending-loading';
+  pending.innerHTML = '<span class="spin"></span>正在检索…';
+  $('msgs').appendChild(pending);
+  // 当前 send 的 AbortController：新 send 触发时 abort 旧的我；只有最新 send 才 reset sending
+  const myAbort = new AbortController();
+  _sendAbort = myAbort;
+  try {
+    const res = await fetch(API + '/api/chat', { method: 'POST',
+      headers: authHeader(),
+      signal: myAbort.signal,
+      body: JSON.stringify({ message: msg, session_id: currentSession || undefined }) });
+    if (myAbort.signal.aborted) return;  // 已被新 send 顶替
+    if (res.status === 401) { logout(); return; }
+    if (!res.ok) throw new Error((await res.json()).detail || 'HTTP ' + res.status);
+    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+    // 第一个 tool/error 事件来时滚到 user msg 底部（让用户看到 A 结尾 + B 开始），之后不再滚
+    let firstToolSeen = false;
+    const scrollToUserMsgBottom = () => {
+      if (!lastUserMsgEl) return;
+      const y = _elY(lastUserMsgEl) + (lastUserMsgEl.offsetHeight || 0);
+      $('msgs').scrollTop = Math.max(0, y);
+    };
+    while (true) {
+      if (myAbort.signal.aborted) return;  // 已被新 send 顶替
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let idx;
+      while ((idx = buf.indexOf('\n\n')) >= 0) {
+        const raw = buf.slice(0, idx); buf = buf.slice(idx + 2);
+        const line = raw.split('\n').find(l => l.startsWith('data: '));
+        if (!line) continue;
+        let data; try { data = JSON.parse(line.slice(6)); } catch { continue; }
+        if (data.type === 'session') {
+          currentSession = data.session_id;
+          pending.innerHTML = '<span class="spin"></span>检索中…';
+          refreshSessions();
+        } else if (data.type === 'tool') {
+          if (pending.parentNode) pending.remove();
+          addToolLine(data.name, data.args, data.result);
+          if (!firstToolSeen) { firstToolSeen = true; scrollToUserMsgBottom(); }
+        } else if (data.type === 'error') {
+          if (pending.parentNode) pending.remove();
+          addError(data.message);
+          if (!firstToolSeen) { firstToolSeen = true; scrollToUserMsgBottom(); }
+        } else if (data.type === 'done') {
+          if (pending.parentNode) { pending.textContent = '已结束（无工具调用）'; setTimeout(() => pending.remove(), 800); }
+        }
+      }
+    }
+    refreshSessions();
+  } catch (e) {
+    if (myAbort.signal.aborted) return;  // 取消/被顶替 → 不视为错误
+    if (pending.parentNode) pending.remove();
+    addError('连接失败：' + e.message);
+    if (!firstToolSeen && lastUserMsgEl) scrollToUserMsgBottom();
+  } finally {
+    // 只有最新 send 才重置 sending（避免旧 send 的 finally 干扰新 send 状态）
+    if (_sendAbort === myAbort) {
+      _sendAbort = null;
+      sending = false; $('sendBtn').disabled = false; $('inp').focus(); _stopAnchor();
+    }
+  }
+}
+$('inp').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+});
+$('inp').addEventListener('input', () => {
+  $('inp').style.height = 'auto';
+  $('inp').style.height = Math.min(160, $('inp').scrollHeight) + 'px';
+});
+$('a-email').addEventListener('keydown', e => { if (e.key === 'Enter') $('a-pass').focus(); });
+$('a-pass').addEventListener('keydown', e => { if (e.key === 'Enter') doAuth(); });
+init();
+</script>
+</body>
+</html>
